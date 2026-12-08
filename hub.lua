@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (4.37) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (4.38) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "4.37",
+    Version = "4.38",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -792,7 +792,7 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 4.37: Попытка №3 из 3 — SEAT-движок 2.0: клиентские сиденья не реплицируются (4.36), поэтому сажаем персонажа в НАСТОЯЩЕЕ сиденье карты (Seat/VehicleSeat из workspace) — серверное сидение реплицируется само, позу видят ВСЕ игроки, а физика полёта везёт сиденье вместе с телом; если рядом нет свободных незакреплённых сидений, хаб скажет об этом и поза останется локальной.\n• 4.36: Попытка №2 из 3 — SEAT-движок: под персонажем создаётся настоящее невидимое сиденье (Seat), посадка идёт через seat:Sit() — с реальным SeatPart состояние Seated СТАБИЛЬНО (в 4.35 без сиденья humanoid мгновенно вставал, поэтому позы не было даже у тебя), Animate-скрипт играет родную sit-анимацию, а состояние и анимацию реплицирует сама система Roblox; сиденье невидимо, без коллизий и без веса, физика полёта не тронута; при выключении позы сиденье удаляется — персонаж встаёт.\n• 4.35: Попытка №1 из 3 — SIT-движок: при включённой FE-позе персонаж переводится в состояние Seated (hum.Sit) — сидячую анимацию играет штатный Animate-скрипт, а состояние и анимацию реплицирует сама система Roblox (ровно так же, как обычное сидение на стуле), поэтому её должны видеть другие игроки; джойстик работает и в сидении (вектор движения берётся напрямую из PlayerModule); трек и Motor6D-поза остаются фолбэком, если сидение не сработает.\n• 4.34: НОВЫЙ слой FE — ANIMATE-SWAP: подменяем AnimationId прямо внутри папки Animate твоего персонажа, поэтому позу проигрывает ванильный Animate-скрипт штатным путём репликации; при стиле «Свободное» полёт принудительно держит состояние Swimming (бассейное состояние реплицируется), все ID восстанавливаются при выключении.\n• 4.33: FE-поза переписана: загрузка трека идёт асинхронно и не блокирует полёт, трек больше не бракуется по Length, при включении приходит разовая диагностика (инжектор, Animator, кандидаты, результат), локальная фолбэк-поза глушит анимации игры и видна всегда.\n• 4.32: Убран бесконечный поток уведомлений FE-позы — уведомление о треке приходит один раз при включении позы или смене стиля; перезагрузка трека и безуспешные попытки загрузки больше не вызывают повторных уведомлений.\n• 4.31: Движок FE-позы стал трёхслойным: сначала анимации из твоего персонажа (R15), затем встроенные анимации Roblox по ID (sit, swimidle, swim), затем локальная поза; при включении приходит уведомление, какой трек реально играет; «Свободное парение» теперь играет swimidle (парение на спине), чтобы точно отличаться от обычного полёта.\n• 4.30: FE-поза теперь НАСТОЯЩИЙ FE — поза проигрывается как реальная анимация на Animator персонажа, и Roblox сам реплицирует её другим игрокам; «Свободное парение» и «Мудрая левитация» используют стандартные анимации персонажа, работают почти во всех играх; если игра блокирует анимации — поза остаётся локальной с уведомлением.\n• 4.29: Новая настройка «FE-поза» в полёте (⚙) — поза, которую видят другие игроки: «Свободное парение» и «Мудрая левитация» (скрещенные ноги, руки сложены впереди), с плавным покачиванием; стиль меняется на лету.\n• 4.28: «Плавность поворота» в полёте стала ещё мягче — тело доворачивается за камерой более плавно.\n• 4.27: У «Полёта» теперь 2 подсказки: «i» на карточке описывает сам полёт, а «i» в настройках (⚙) — режим «Полёт + ноклип»; добавлены настройки «Плавность поворота» и «Наклон тела за камерой»; окно настроек полёта прокручивается и не выходит за рамку хаба.\n• 4.26: Шестерёнка настроек (⚙) у Полёта — режим «Полёт + ноклип»: в полёте пролетаешь сквозь стены.\n• 4.25: У Полёта появились кнопки − и + для быстрого изменения скорости (как у Скорости и Прыжка).\n• 4.24: Убрано шатание персонажа в полёте — поворот тела теперь держит жёсткий физический констрейнт (AlignOrientation).\n• 4.23: Полёт переработан — на месте персонаж висит в воздухе и не падает; тело стоит ровно и плавно наклоняется в сторону камеры.\n• 4.22: Полёт управляется только джойстиком Roblox (относительно камеры); кнопка прыжка больше не поднимает вверх.\n• 4.21: Все текстовые поля уменьшены и сделаны одного компактного размера; гравитация больше не показывает длинное число (196.1999...).\n• 4.20: Новый модуль Полет — тумблер ВКЛ/ВЫКЛ и текстовое поле скорости (1–500).\n• 4.19: В графе разработчиков указан Vibe Code (Mistral AI).\n• 4.18: Исправлен выход за экран при 2-м размере — масштаб считается от левого верхнего угла окна (так растягивает UIScale).\n• 4.17: Хаб больше не выходит за экран при 2-м размере; текст в окнах 'i' больше не налезает на кнопку — окно расширено.\n• 4.16: Окно настроек ESP не выходит за рамку хаба и прокручивается; прозрачность до 100%.\n• 4.15: Настройки ESP: 15 цветов, поле «Прозрачность», убран пункт Neutral.\n• 4.14: Настройки ESP: радужный режим, показ расстояния до игрока, 10 цветов; убраны «Только рамка» и Team Check.\n• 4.13: Ещё больше прозрачности; на небе 44 звезды и 7 пузырей.\n• 4.12: Панели ещё прозрачнее; фон стал более сине-тёмным.\n• 4.11: Космический фон виден сквозь карточку и сайдбар (полупрозрачные панели).\n• 4.10: Новый дизайн «Луна и космос» — тёмно-синяя тема, мерцающие звёзды, пузыри, большая луна.\n• 4.9: Тумблер NoClip у правого края; ESP-дистанция обновляется в реальном времени; Team Check, пропуск Neutral, ник+HP.\n• 4.8: Окно настроек ESP (⚙): цвет, только рамка, макс. дистанция.\n• 4.7: Шестерёнка настроек перенесена к ESP; тумблер ESP у правого края.\n• 4.6: Модуль ESP — тумблер, подсветка игроков сквозь стены.\n• 4.5: Компактная карточка NoClip, кнопка настроек (⚙) у функции.\n• 4.4: Новый модуль NoClip — тумблер ВКЛ/ВЫКЛ под гравитацией.\n• 4.3: Кнопка 'i' у правого края карточки, на высоте названия функции.\n• 4.2: Фикс полноэкранного режима — окно больше не выезжает за экран.\n• v3.9.2: Кнопки окна не смещаются при resize; прокрутка функций усилена.\n• v3.9.1: Тач-адаптация, фикс notify и JumpPower.\n• v3.9: Иконки помощи 'i' для Speed, Jump и Gravity.\n• v3.8: Модуль Gravity.\n• v3.7: Reset значений при закрытии."
+    llbl.Text = "• 4.38: ПОСЛЕДНЯЯ попытка FE — REMOTE-движок: клиентские пути исчерпаны, поэтому хаб заставляет СЕРВЕР проиграть анимацию — сканирует родные RemoteEvent'ы игры (эмоуты, танцы, способности: Emote/Anim/Dance/Sit + Play/Skill/Ability/Power) и аккуратно вызывает их по одному (1 вызов в 1.2 сек, только «сильные» имена, все аргументы безопасно в pcall), статус каждого вызова виден в диагностике (REMOTE: вызван «имя»); новая кнопка «Скан эмоутов» в настройках полёта показывает ВСЕ найденные серверные анимационные RemoteEvent'ы игры — пришли скриншот списка, и мы вызовем нужный точечно; кнопка «На стул» сажает в ближайший стул карты БЕЗ ограничений (включая закреплённые — серверное сиденье реплицируется всегда, даже Anchored), до 80 стадов, с подсказкой расстояния; физика полёта и все локальные слои позы не тронуты.\n• 4.37: Попытка №3 из 3 — SEAT-движок 2.0: клиентские сиденья не реплицируются (4.36), поэтому сажаем персонажа в НАСТОЯЩЕЕ сиденье карты (Seat/VehicleSeat из workspace) — серверное сидение реплицируется само, позу видят ВСЕ игроки, а физика полёта везёт сиденье вместе с телом; если рядом нет свободных незакреплённых сидений, хаб скажет об этом и поза останется локальной.\n• 4.36: Попытка №2 из 3 — SEAT-движок: под персонажем создаётся настоящее невидимое сиденье (Seat), посадка идёт через seat:Sit() — с реальным SeatPart состояние Seated СТАБИЛЬНО (в 4.35 без сиденья humanoid мгновенно вставал, поэтому позы не было даже у тебя), Animate-скрипт играет родную sit-анимацию, а состояние и анимацию реплицирует сама система Roblox; сиденье невидимо, без коллизий и без веса, физика полёта не тронута; при выключении позы сиденье удаляется — персонаж встаёт.\n• 4.35: Попытка №1 из 3 — SIT-движок: при включённой FE-позе персонаж переводится в состояние Seated (hum.Sit) — сидячую анимацию играет штатный Animate-скрипт, а состояние и анимацию реплицирует сама система Roblox (ровно так же, как обычное сидение на стуле), поэтому её должны видеть другие игроки; джойстик работает и в сидении (вектор движения берётся напрямую из PlayerModule); трек и Motor6D-поза остаются фолбэком, если сидение не сработает.\n• 4.34: НОВЫЙ слой FE — ANIMATE-SWAP: подменяем AnimationId прямо внутри папки Animate твоего персонажа, поэтому позу проигрывает ванильный Animate-скрипт штатным путём репликации; при стиле «Свободное» полёт принудительно держит состояние Swimming (бассейное состояние реплицируется), все ID восстанавливаются при выключении.\n• 4.33: FE-поза переписана: загрузка трека идёт асинхронно и не блокирует полёт, трек больше не бракуется по Length, при включении приходит разовая диагностика (инжектор, Animator, кандидаты, результат), локальная фолбэк-поза глушит анимации игры и видна всегда.\n• 4.32: Убран бесконечный поток уведомлений FE-позы — уведомление о треке приходит один раз при включении позы или смене стиля; перезагрузка трека и безуспешные попытки загрузки больше не вызывают повторных уведомлений.\n• 4.31: Движок FE-позы стал трёхслойным: сначала анимации из твоего персонажа (R15), затем встроенные анимации Roblox по ID (sit, swimidle, swim), затем локальная поза; при включении приходит уведомление, какой трек реально играет; «Свободное парение» теперь играет swimidle (парение на спине), чтобы точно отличаться от обычного полёта.\n• 4.30: FE-поза теперь НАСТОЯЩИЙ FE — поза проигрывается как реальная анимация на Animator персонажа, и Roblox сам реплицирует её другим игрокам; «Свободное парение» и «Мудрая левитация» используют стандартные анимации персонажа, работают почти во всех играх; если игра блокирует анимации — поза остаётся локальной с уведомлением.\n• 4.29: Новая настройка «FE-поза» в полёте (⚙) — поза, которую видят другие игроки: «Свободное парение» и «Мудрая левитация» (скрещенные ноги, руки сложены впереди), с плавным покачиванием; стиль меняется на лету.\n• 4.28: «Плавность поворота» в полёте стала ещё мягче — тело доворачивается за камерой более плавно.\n• 4.27: У «Полёта» теперь 2 подсказки: «i» на карточке описывает сам полёт, а «i» в настройках (⚙) — режим «Полёт + ноклип»; добавлены настройки «Плавность поворота» и «Наклон тела за камерой»; окно настроек полёта прокручивается и не выходит за рамку хаба.\n• 4.26: Шестерёнка настроек (⚙) у Полёта — режим «Полёт + ноклип»: в полёте пролетаешь сквозь стены.\n• 4.25: У Полёта появились кнопки − и + для быстрого изменения скорости (как у Скорости и Прыжка).\n• 4.24: Убрано шатание персонажа в полёте — поворот тела теперь держит жёсткий физический констрейнт (AlignOrientation).\n• 4.23: Полёт переработан — на месте персонаж висит в воздухе и не падает; тело стоит ровно и плавно наклоняется в сторону камеры.\n• 4.22: Полёт управляется только джойстиком Roblox (относительно камеры); кнопка прыжка больше не поднимает вверх.\n• 4.21: Все текстовые поля уменьшены и сделаны одного компактного размера; гравитация больше не показывает длинное число (196.1999...).\n• 4.20: Новый модуль Полет — тумблер ВКЛ/ВЫКЛ и текстовое поле скорости (1–500).\n• 4.19: В графе разработчиков указан Vibe Code (Mistral AI).\n• 4.18: Исправлен выход за экран при 2-м размере — масштаб считается от левого верхнего угла окна (так растягивает UIScale).\n• 4.17: Хаб больше не выходит за экран при 2-м размере; текст в окнах 'i' больше не налезает на кнопку — окно расширено.\n• 4.16: Окно настроек ESP не выходит за рамку хаба и прокручивается; прозрачность до 100%.\n• 4.15: Настройки ESP: 15 цветов, поле «Прозрачность», убран пункт Neutral.\n• 4.14: Настройки ESP: радужный режим, показ расстояния до игрока, 10 цветов; убраны «Только рамка» и Team Check.\n• 4.13: Ещё больше прозрачности; на небе 44 звезды и 7 пузырей.\n• 4.12: Панели ещё прозрачнее; фон стал более сине-тёмным.\n• 4.11: Космический фон виден сквозь карточку и сайдбар (полупрозрачные панели).\n• 4.10: Новый дизайн «Луна и космос» — тёмно-синяя тема, мерцающие звёзды, пузыри, большая луна.\n• 4.9: Тумблер NoClip у правого края; ESP-дистанция обновляется в реальном времени; Team Check, пропуск Neutral, ник+HP.\n• 4.8: Окно настроек ESP (⚙): цвет, только рамка, макс. дистанция.\n• 4.7: Шестерёнка настроек перенесена к ESP; тумблер ESP у правого края.\n• 4.6: Модуль ESP — тумблер, подсветка игроков сквозь стены.\n• 4.5: Компактная карточка NoClip, кнопка настроек (⚙) у функции.\n• 4.4: Новый модуль NoClip — тумблер ВКЛ/ВЫКЛ под гравитацией.\n• 4.3: Кнопка 'i' у правого края карточки, на высоте названия функции.\n• 4.2: Фикс полноэкранного режима — окно больше не выезжает за экран.\n• v3.9.2: Кнопки окна не смещаются при resize; прокрутка функций усилена.\n• v3.9.1: Тач-адаптация, фикс notify и JumpPower.\n• v3.9: Иконки помощи 'i' для Speed, Jump и Gravity.\n• v3.8: Модуль Gravity.\n• v3.7: Reset значений при закрытии."
     llbl.TextColor3 = COLORS.TextDim
     llbl.Font = Enum.Font.Gotham
     llbl.TextSize = 12
@@ -1395,6 +1395,17 @@ local poseDiagKey = nil
 local poseDiagState = nil
 local poseDiagTrack = nil
 local poseDiagCands = 0
+-- REMOTE-движок (4.38): заставляем СЕРВЕР проиграть анимацию через родные
+-- RemoteEvent'ы игры — клиентские пути в этом окружении не реплицируются,
+-- а серверная анимация реплицируется ВСЕГДА.
+local poseRemotes = nil
+local poseScanBusy = false
+local poseRemoteFired = {}
+local poseRemoteFiredCount = 0
+local poseRemoteFiredAt = 0
+local poseRemoteDiagSet = false
+local poseRemoteNames = nil
+local unpackF = table.unpack or unpack
 
 --=== ANIMATE-SWAP: подмена AnimationId внутри папки char.Animate ===
 -- Ванильный Animate-скрипт персонажа проигрывает анимации из СВОИХ объектов
@@ -1741,6 +1752,175 @@ local function findFreeSeat(root)
     return best, bestDist
 end
 
+--=== REMOTE-движок (4.38): серверные механизмы анимаций ===
+-- Клиентские пути (треки, Motor6D, ANIMATE-SWAP, клиентский Seat, серверный Seat)
+-- в этом окружении FE не дали. Последний класс механизмов — заставить СЕРВЕР
+-- проиграть анимацию самому: сканируем родные RemoteEvent'ы игры (эмоуты, танцы,
+-- способности) и аккуратно вызываем их по одному — сервер сам сыграет анимацию.
+local REMOTE_PATTS_STRONG = { "[Ee]mote", "[Aa]nim", "[Dd]ance", "[Ss]it" }
+local REMOTE_PATTS_SOFT = { "[Pp]lay", "[Ss]kill", "[Aa]bility", "[Pp]ower", "[Ss]pell", "[Mm]ove" }
+
+local function remoteNameMatches(name, pats)
+    for _, p in ipairs(pats) do
+        if string.find(name, p) then
+            return true
+        end
+    end
+    return false
+end
+
+local function scanPoseRemotes()
+    if poseRemotes then return poseRemotes end
+    if poseScanBusy then return nil end
+    poseScanBusy = true
+    tSpawn(function()
+        local found = {}
+        local names = {}
+        pcall(function()
+            local roots = {
+                game:GetService("ReplicatedStorage"),
+                game:GetService("ReplicatedFirst"),
+                workspace
+            }
+            for _, root in ipairs(roots) do
+                local okD, desc = pcall(function() return root:GetDescendants() end)
+                if okD and desc then
+                    for _, obj in ipairs(desc) do
+                        local isRemote = false
+                        pcall(function()
+                            isRemote = obj:IsA("RemoteEvent") or obj:IsA("RemoteFunction") or obj:IsA("UnreliableRemoteEvent")
+                        end)
+                        if isRemote then
+                            local nm = obj.Name
+                            local strong = remoteNameMatches(nm, REMOTE_PATTS_STRONG)
+                            if strong or remoteNameMatches(nm, REMOTE_PATTS_SOFT) then
+                                local already = false
+                                for _, e in ipairs(found) do
+                                    if e.inst == obj then
+                                        already = true
+                                        break
+                                    end
+                                end
+                                if not already and #found < 60 then
+                                    table.insert(found, { inst = obj, strong = strong })
+                                    if #names < 8 then
+                                        table.insert(names, nm)
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end)
+        poseRemotes = found
+        if #names > 0 then
+            poseRemoteNames = table.concat(names, ", ")
+        else
+            poseRemoteNames = nil
+        end
+        poseScanBusy = false
+    end)
+    return nil
+end
+
+local function firePoseRemotes(ch, hum)
+    if not flyPoseOn or not ch or not hum or hum.Health <= 0 then return end
+    if hum.Sit then return end
+    if tick() - poseRemoteFiredAt < 1.2 then return end
+    local list = scanPoseRemotes()
+    if not list then
+        if not poseRemoteDiagSet then
+            poseRemoteDiagSet = true
+            poseDiagState = "REMOTE: сканирую RemoteEvent'ы игры..."
+        end
+        return
+    end
+    if #list == 0 then
+        if not poseRemoteDiagSet then
+            poseRemoteDiagSet = true
+            poseDiagState = "REMOTE: анимационных RemoteEvent в игре не найдено"
+        end
+        return
+    end
+    poseRemoteFiredAt = tick()
+    local combos = {
+        { hum },
+        { ch },
+        { "sit" },
+        { "dance" }
+    }
+    for _, e in ipairs(list) do
+        if e.strong then
+            local r = e.inst
+            if r and r.Parent then
+                for ci, args in ipairs(combos) do
+                    local key = r.Name .. "#" .. ci
+                    if not poseRemoteFired[key] then
+                        poseRemoteFired[key] = true
+                        poseRemoteFiredCount = poseRemoteFiredCount + 1
+                        poseDiagState = "REMOTE: вызван «" .. r.Name .. "» (вариант " .. ci .. ")"
+                        if r:IsA("RemoteFunction") then
+                            tSpawn(function()
+                                pcall(function()
+                                    r:InvokeServer(unpackF(args))
+                                end)
+                            end)
+                        else
+                            pcall(function()
+                                r:FireServer(unpackF(args))
+                            end)
+                        end
+                        return
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- Ручная посадка (4.38): ближайший СТУЛ КАРТЫ без ограничений по закреплению —
+-- серверное сиденье всегда реплицируется, даже Anchored (проверка FE).
+local function manualSitNearestSeat()
+    local ch = LP.Character
+    if not ch then return end
+    local root = ch:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local best = nil
+    local bestDist = math.huge
+    local bestAnch = false
+    pcall(function()
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("Seat") or obj:IsA("VehicleSeat") then
+                local usable = true
+                pcall(function()
+                    if obj.Disabled then usable = false end
+                end)
+                if usable and not seatTaken(obj) then
+                    local dd = (obj.Position - root.Position).Magnitude
+                    if dd < bestDist then
+                        best = obj
+                        bestDist = dd
+                        bestAnch = obj.Anchored
+                    end
+                end
+            end
+        end
+    end)
+    if not best then
+        notify("Стул: в карте вообще нет свободных Seat/VehicleSeat", "Warn")
+        return
+    end
+    if bestDist > 80 then
+        notify("Стул: ближайший в " .. string.format("%.0f", bestDist) .. " стадах — подлети ближе и нажми снова", "Warn")
+        return
+    end
+    pcall(function()
+        root.CFrame = best.CFrame * CFrame.new(0, 1.6, 0)
+    end)
+    notify("Стул: сажусь в «" .. best.Name .. "» (" .. string.format("%.0f", bestDist) .. " стадов" .. (bestAnch and ", закреплён" or "") .. ") — серверное сиденье видят все", "Good")
+end
+
 local function ensurePoseSeat(ch, hum)
     if not ch or not hum or hum.Health <= 0 then return end
     local root = ch:FindFirstChild("HumanoidRootPart")
@@ -1925,6 +2105,11 @@ local function setFly(on)
                         -- стабильное Seated-состояние + sit-анимация Animate,
                         -- состояние Physics поверх сидения НЕ форсируем.
                         ensurePoseSeat(ch, h)
+                        -- REMOTE-движок (4.38): пока НЕ сидим — аккуратно вызываем
+                        -- серверные анимационные RemoteEvent'ы игры (по одному).
+                        if not h.Sit then
+                            firePoseRemotes(ch, h)
+                        end
                     elseif h:GetState() ~= Enum.HumanoidStateType.Physics then
                         h:ChangeState(Enum.HumanoidStateType.Physics)
                     end
@@ -2761,6 +2946,9 @@ local function showFlySettings()
                     local anOk = "есть"
                     if poseDiagState == "Animator не найден" then anOk = "НЕТ" end
                     notify("FE-диагностика: " .. injectorName .. " · Animator: " .. anOk .. " · кандидатов: " .. tostring(poseDiagCands))
+                    local remN = 0
+                    pcall(function() remN = poseRemotes and #poseRemotes or 0 end)
+                    notify("REMOTE: найдено " .. tostring(remN) .. " · вызвано серверных: " .. tostring(poseRemoteFiredCount) .. " · статус: " .. tostring(poseDiagState or "—"))
                     local seatedReal = false
                     pcall(function()
                         local chd = LP.Character
@@ -2854,6 +3042,76 @@ local function showFlySettings()
         resetPoseTrack()
         notify("FE-поза: мудрая левитация")
     end)
+
+    -- REMOTE-кнопки (4.38): скан эмоутов игры + ручная посадка на стул карты
+    local remRow = Instance.new("Frame")
+    remRow.Size = UDim2.new(1, 0, 0, 30)
+    remRow.BackgroundTransparency = 1
+    remRow.LayoutOrder = 7
+    remRow.Parent = pScroll
+
+    local remLbl = Instance.new("TextLabel")
+    remLbl.Size = UDim2.new(1, -220, 1, 0)
+    remLbl.BackgroundTransparency = 1
+    remLbl.Text = "FE-сервер (4.38):"
+    remLbl.TextColor3 = COLORS.Text
+    remLbl.Font = Enum.Font.Gotham
+    remLbl.TextSize = 13
+    remLbl.TextXAlignment = Enum.TextXAlignment.Left
+    remLbl.ZIndex = 1000
+    remLbl.Parent = remRow
+
+    local function makeRemBtn(txt, xOff, w)
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.fromOffset(w, 24)
+        b.AnchorPoint = Vector2.new(1, 0.5)
+        b.Position = UDim2.new(1, xOff, 0.5, 0)
+        b.BackgroundColor3 = COLORS.Glass
+        b.Text = txt
+        b.TextColor3 = COLORS.TextDim
+        b.Font = Enum.Font.GothamSemibold
+        b.TextSize = 12
+        b.AutoButtonColor = false
+        b.ZIndex = 1000
+        b.Parent = remRow
+        local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 6); bc.Parent = b
+        local bs = Instance.new("UIStroke"); bs.Color = COLORS.TextDim; bs.Thickness = 1; bs.Transparency = 0.5; bs.Parent = b
+        return b
+    end
+
+    local btnScan = makeRemBtn("Скан эмоутов", -2, 104)
+    local btnChair = makeRemBtn("На стул", -112, 78)
+
+    btnScan.Activated:Connect(function()
+        poseRemotes = nil
+        poseScanBusy = false
+        poseRemoteFired = {}
+        poseRemoteFiredCount = 0
+        poseRemoteDiagSet = false
+        notify("REMOTE: сканирую игру... (5–10 сек)")
+        tWait(2)
+        local list = scanPoseRemotes()
+        local waited = 0
+        while not list and waited < 8 do
+            tWait(0.5)
+            waited = waited + 0.5
+            list = scanPoseRemotes()
+        end
+        if list and #list > 0 then
+            local strongN = 0
+            for _, e in ipairs(list) do
+                if e.strong then
+                    strongN = strongN + 1
+                end
+            end
+            notify("REMOTE-скан: найдено " .. tostring(#list) .. " (серверных " .. tostring(strongN) .. "): " .. tostring(poseRemoteNames or ""), "Good")
+            notify("REMOTE: очередь вызовов перезапущена — включи полёт + FE-позу")
+        else
+            notify("REMOTE-скан: анимационных RemoteEvent не найдено", "Warn")
+        end
+    end)
+
+    btnChair.Activated:Connect(manualSitNearestSeat)
 
     -- КНОПКА ЗАКРЫТЬ
     local closeB = Instance.new("TextButton")
@@ -4137,4 +4395,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 4.37 loaded.")
+print("[HUB UI] ✅ 4.38 loaded.")
