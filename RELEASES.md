@@ -9,6 +9,14 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/hhyhhgbdg/Guiding-Lig
 
 ---
 
+## 🌕 v5.0 BETA — ПУБЛИЧНЫЙ БЕТА-РЕЛИЗ *(08.12.2025)*
+
+**4435 строк Luau • PARSE OK**
+
+Changelog очищен, нумерация переведена на 5.х. Это ровно тот же код, что и 4.46 (функциональных изменений нет) — версия поднята для публичного бета-релиза. Синхронизировано в публичное пространство [Guiding-Light-Universal-Hub-GLUH](https://github.com/hhyhhgbdg/Guiding-Light-Universal-Hub-GLUH).
+
+---
+
 ## ✅ v4.46 — ЗУМ-БИНОКЛЬ x10 С ПЕРЕТАСКИВАЕМОЙ ПАНЕЛЬЮ *(стабильная — 08.12.2025)*
 
 **4435 строк Luau • PARSE OK**
