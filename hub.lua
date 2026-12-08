@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.0 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.1 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.0 BETA",
+    Version = "5.1 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.0 BETA — ПУБЛИЧНЫЙ БЕТА-РЕЛИЗ: первая версия для реальных игроков; все функции хаба работают (список — в RELEASES.md на GitHub); changelog очищен — новые пункты появятся здесь после обновлений.\n"
+    llbl.Text = "• 5.1: Вкладка «Игры» — основная часть хаба: кнопки игровых скриптов (Super Power Tycoon, DOORS — пока «СКОРО»); каждый скрипт ВЫКЛЮЧЕН, пока не нажата кнопка «ЗАПУСТИТЬ», при закрытии хаба все игровые скрипты выключаются сами; под каждую игру со временем добавим свои функции.\n" ..
+        "• 5.0 BETA — ПУБЛИЧНЫЙ БЕТА-РЕЛИЗ: первая версия для реальных игроков; все функции хаба работают (список — в RELEASES.md на GitHub); changelog очищен — новые пункты появятся здесь после обновлений.\n"
     llbl.TextColor3 = COLORS.TextDim
     llbl.Font = Enum.Font.Gotham
     llbl.TextSize = 12
@@ -4004,19 +4005,168 @@ local function buildMainTab()
 end
 
 buildMainTab()
---=== ОСТАЛЬНОЕ НАПОЛНЕНИЕ (ИГРЫ) ===========================
-local gamesPlaceholder = Instance.new("TextLabel")
-gamesPlaceholder.Size = UDim2.new(1, 0, 0, 50)
-gamesPlaceholder.BackgroundColor3 = COLORS.Panel
-gamesPlaceholder.BackgroundTransparency = 0.55
-gamesPlaceholder.BorderSizePixel = 0
-gamesPlaceholder.Text = "Скрипты для Doors / SPT"
-gamesPlaceholder.TextColor3 = COLORS.TextDim
-gamesPlaceholder.Font = Enum.Font.Gotham
-gamesPlaceholder.TextSize = 14
-gamesPlaceholder.LayoutOrder = 1
-gamesPlaceholder.Parent = tabGames
-local gp = Instance.new("UICorner"); gp.CornerRadius = UDim.new(0, 8); gp.Parent = gamesPlaceholder
+--=== ИГРОВЫЕ СКРИПТЫ (вкладка «Игры») — 5.1 ===========================
+-- Каждый игровой скрипт ВЫКЛЮЧЕН, пока не нажата его кнопка «ЗАПУСТИТЬ».
+-- Новая игра = одна запись registerGameScript{ ... } ниже.
+
+local gameScripts = {}
+local gameCards = {}
+
+local function setGameCardUI(def)
+    local ui = gameCards[def]
+    if not ui then return end
+    if def.loaded then
+        ui.statusLbl.Text = "● Загружен"
+        ui.statusLbl.TextColor3 = COLORS.Good
+        ui.btn.Text = "■ ВЫКЛЮЧИТЬ"
+    else
+        ui.statusLbl.Text = "⏸ Не загружен"
+        ui.statusLbl.TextColor3 = COLORS.TextDim
+        ui.btn.Text = "▶ ЗАПУСТИТЬ"
+    end
+end
+
+local function unloadAllGameScripts()
+    for _, def in ipairs(gameScripts) do
+        if def.loaded and def.unload then
+            pcall(def.unload)
+        end
+        def.loaded = false
+        def.loading = false
+        setGameCardUI(def)
+    end
+end
+
+local function registerGameScript(def)
+    def.loaded = false
+    def.loading = false
+    table.insert(gameScripts, def)
+    return def
+end
+
+local function makeGameCard(order, def)
+    local card = createAutoCard(tabGames, order, (def.emoji or "🎮") .. " " .. def.title)
+
+    local topRow = Instance.new("Frame")
+    topRow.Size = UDim2.new(1, 0, 0, 26)
+    topRow.BackgroundTransparency = 1
+    topRow.LayoutOrder = 1
+    topRow.Parent = card
+
+    local statusLbl = Instance.new("TextLabel")
+    statusLbl.Size = UDim2.new(0.5, 0, 1, 0)
+    statusLbl.BackgroundTransparency = 1
+    statusLbl.Text = "⏸ Не загружен"
+    statusLbl.TextColor3 = COLORS.TextDim
+    statusLbl.Font = Enum.Font.Gotham
+    statusLbl.TextSize = 12
+    statusLbl.TextXAlignment = Enum.TextXAlignment.Left
+    statusLbl.Parent = topRow
+
+    makeHelpBtn(topRow, def.title .. " — что это?", def.help)
+
+    local brow = Instance.new("Frame")
+    brow.Size = UDim2.new(1, 0, 0, 34)
+    brow.BackgroundTransparency = 1
+    brow.LayoutOrder = 2
+    brow.Parent = card
+
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 1, 0)
+    btn.BackgroundColor3 = COLORS.Glass
+    btn.Text = "▶ ЗАПУСТИТЬ"
+    btn.TextColor3 = def.comingSoon and COLORS.TextDim or COLORS.Text
+    btn.Font = Enum.Font.GothamSemibold
+    btn.TextSize = 14
+    btn.AutoButtonColor = false
+    btn.Parent = brow
+    local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 8); bc.Parent = btn
+    local bs = Instance.new("UIStroke")
+    bs.Color = def.comingSoon and COLORS.TextDim or COLORS.Accent
+    bs.Thickness = 1; bs.Transparency = 0.5; bs.Parent = btn
+
+    gameCards[def] = { statusLbl = statusLbl, btn = btn }
+    setGameCardUI(def)
+
+    btn.Activated:Connect(function()
+        if def.comingSoon then
+            notify("Скрипт для «" .. def.title .. "» ещё в разработке — следи за обновлениями!", "Warn")
+            return
+        end
+        if not def.loaded then
+            if def.loading then return end
+            if def.placeIds then
+                local okPlace = false
+                for _, pid in ipairs(def.placeIds) do
+                    if game.PlaceId == pid then okPlace = true end
+                end
+                if not okPlace then
+                    notify("Это скрипт для «" .. def.title .. "» — зайди в эту игру и запусти его здесь.", "Warn")
+                    return
+                end
+            end
+            def.loading = true
+            tSpawn(function()
+                local ok, err = pcall(def.load)
+                def.loading = false
+                if ok then
+                    def.loaded = true
+                    setGameCardUI(def)
+                    notify("Скрипт «" .. def.title .. "» загружен.", "Good")
+                else
+                    notify("Ошибка загрузки «" .. def.title .. "»: " .. tostring(err), "Close")
+                end
+            end)
+        else
+            local ok, err = pcall(def.unload or function() end)
+            def.loaded = false
+            setGameCardUI(def)
+            if ok then
+                notify("Скрипт «" .. def.title .. "» выключен.", "Close")
+            else
+                notify("Ошибка выключения «" .. def.title .. "»: " .. tostring(err), "Warn")
+            end
+        end
+    end)
+end
+
+-- карточка-пояснение сверху
+local gamesNote = createAutoCard(tabGames, 0, "🎮 ИГРОВЫЕ СКРИПТЫ")
+local gnote = Instance.new("TextLabel")
+gnote.Size = UDim2.new(1, 0, 0, 0)
+gnote.AutomaticSize = Enum.AutomaticSize.Y
+gnote.BackgroundTransparency = 1
+gnote.TextWrapped = true
+gnote.Text = "Каждая кнопка запускает скрипт для конкретной игры. Скрипт ВЫКЛЮЧЕН, пока ты не нажал «ЗАПУСТИТЬ»; «ВЫКЛЮЧИТЬ» останавливает его. При закрытии хаба все игровые скрипты выключаются автоматически."
+gnote.TextColor3 = COLORS.TextDim
+gnote.Font = Enum.Font.Gotham
+gnote.TextSize = 12
+gnote.TextXAlignment = Enum.TextXAlignment.Left
+gnote.TextYAlignment = Enum.TextYAlignment.Top
+gnote.Parent = gamesNote
+
+--=== РЕЕСТР ИГРОВЫХ СКРИПТОВ ==========================================
+-- Новая игра = одна запись. Когда скрипт игры готов — добавляем
+-- load = function() ... end, unload = function() ... end и место placeIds.
+
+registerGameScript{
+    title = "Super Power Tycoon",
+    emoji = "💪",
+    comingSoon = true,
+    help = "Игровой профиль для Super Power Tycoon (Rainbow Studio).\n\nСкрипт в разработке — здесь появятся функции, заточенные именно под эту игру. Когда будет готов: кнопка «ЗАПУСТИТЬ» включит его, «ВЫКЛЮЧИТЬ» — выключит, а при закрытии хаба он выключится сам.",
+}
+
+registerGameScript{
+    title = "DOORS",
+    emoji = "🚪",
+    comingSoon = true,
+    help = "Игровой скрипт для DOORS (LSPLASH).\n\nВ разработке. Именно с DOORS-версией мы планируем настоящий FPS Boost — он переедет сюда из общих функций. Кнопка станет активной, когда скрипт будет готов.",
+}
+
+-- строим карточки по реестру
+for gi, def in ipairs(gameScripts) do
+    makeGameCard(gi, def)
+end
 
 switchTab("Info")
 
@@ -4218,6 +4368,7 @@ closeBtn.Activated:Connect(function()
     setEsp(false)
     setFly(false)
     resetAllNewFeatures()
+    unloadAllGameScripts()
 
     local char = LP.Character
     if char and char:FindFirstChildOfClass("Humanoid") then
@@ -4433,4 +4584,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.0 BETA loaded.")
+print("[HUB UI] ✅ 5.1 BETA loaded.")
