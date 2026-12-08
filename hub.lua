@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.2 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.3 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.2 BETA",
+    Version = "5.3 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.2: Вкладка «Игры» — новые БОЛЬШИЕ ОРАНЖЕВЫЕ плитки-кнопки (3 в ряд) с названием игры внутри; кнопки «i» убраны; зелёная обводка и «● ВКЛ» — скрипт запущен, тап по плитке выключает его; логика запуска/выключения и авто-выключение при закрытии хаба — прежние.\n" ..
+    llbl.Text = "• 5.3: С плиток «Игры» убрана надпись «ЗАПУСТИТЬ» — запуск по нажатию на саму плитку; осталось только название игры («СКОРО» — если скрипт ещё в разработке, зелёная обводка и «● ВКЛ» — если запущен, тап выключает).\n" ..
+        "• 5.2: Вкладка «Игры» — новые БОЛЬШИЕ ОРАНЖЕВЫЕ плитки-кнопки (3 в ряд) с названием игры внутри; кнопки «i» убраны; зелёная обводка и «● ВКЛ» — скрипт запущен, тап по плитке выключает его; логика запуска/выключения и авто-выключение при закрытии хаба — прежние.\n" ..
         "• 5.1: Вкладка «Игры» — основная часть хаба: кнопки игровых скриптов (Super Power Tycoon, DOORS — пока «СКОРО»); каждый скрипт ВЫКЛЮЧЕН, пока не нажата кнопка «ЗАПУСТИТЬ»; при закрытии хаба все игровые скрипты выключаются сами.\n" ..
         "• 5.0 BETA — ПУБЛИЧНЫЙ БЕТА-РЕЛИЗ: первая версия для реальных игроков; все функции хаба работают (список — в RELEASES.md на GitHub); changelog очищен — новые пункты появятся здесь после обновлений.\n"
     llbl.TextColor3 = COLORS.TextDim
@@ -4025,12 +4026,12 @@ local function setGameCardUI(def)
         ui.stroke.Color = COLORS.TextDim
         ui.stroke.Transparency = 0.4
     elseif def.loaded then
-        ui.btn.Text = icon .. "\n" .. def.title .. '\n<font color="#50E6A0">● ВКЛ — выключить</font>'
+        ui.btn.Text = icon .. "\n" .. def.title .. '\n<font color="#50E6A0">● ВКЛ</font>'
         ui.btn.TextColor3 = COLORS.Text
         ui.stroke.Color = COLORS.Good
         ui.stroke.Transparency = 0
     else
-        ui.btn.Text = icon .. "\n" .. def.title .. "\nЗАПУСТИТЬ"
+        ui.btn.Text = icon .. "\n" .. def.title
         ui.btn.TextColor3 = COLORS.Text
         ui.stroke.Color = GAME_BTN_EDGE
         ui.stroke.Transparency = 0.25
@@ -4571,4 +4572,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.2 BETA loaded.")
+print("[HUB UI] ✅ 5.3 BETA loaded.")
