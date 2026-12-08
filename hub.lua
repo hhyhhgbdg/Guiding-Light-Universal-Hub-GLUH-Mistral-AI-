@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.1 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.2 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.1 BETA",
+    Version = "5.2 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.1: Вкладка «Игры» — основная часть хаба: кнопки игровых скриптов (Super Power Tycoon, DOORS — пока «СКОРО»); каждый скрипт ВЫКЛЮЧЕН, пока не нажата кнопка «ЗАПУСТИТЬ», при закрытии хаба все игровые скрипты выключаются сами; под каждую игру со временем добавим свои функции.\n" ..
+    llbl.Text = "• 5.2: Вкладка «Игры» — новые БОЛЬШИЕ ОРАНЖЕВЫЕ плитки-кнопки (3 в ряд) с названием игры внутри; кнопки «i» убраны; зелёная обводка и «● ВКЛ» — скрипт запущен, тап по плитке выключает его; логика запуска/выключения и авто-выключение при закрытии хаба — прежние.\n" ..
+        "• 5.1: Вкладка «Игры» — основная часть хаба: кнопки игровых скриптов (Super Power Tycoon, DOORS — пока «СКОРО»); каждый скрипт ВЫКЛЮЧЕН, пока не нажата кнопка «ЗАПУСТИТЬ»; при закрытии хаба все игровые скрипты выключаются сами.\n" ..
         "• 5.0 BETA — ПУБЛИЧНЫЙ БЕТА-РЕЛИЗ: первая версия для реальных игроков; все функции хаба работают (список — в RELEASES.md на GitHub); changelog очищен — новые пункты появятся здесь после обновлений.\n"
     llbl.TextColor3 = COLORS.TextDim
     llbl.Font = Enum.Font.Gotham
@@ -4011,18 +4012,28 @@ buildMainTab()
 
 local gameScripts = {}
 local gameCards = {}
+local GAME_BTN_COLOR = Color3.fromRGB(255, 140, 50) -- большая оранжевая плитка
+local GAME_BTN_EDGE = Color3.fromRGB(255, 185, 105)
 
 local function setGameCardUI(def)
     local ui = gameCards[def]
     if not ui then return end
-    if def.loaded then
-        ui.statusLbl.Text = "● Загружен"
-        ui.statusLbl.TextColor3 = COLORS.Good
-        ui.btn.Text = "■ ВЫКЛЮЧИТЬ"
+    local icon = def.emoji or "🎮"
+    if def.comingSoon then
+        ui.btn.Text = icon .. "\n" .. def.title .. "\nСКОРО"
+        ui.btn.TextColor3 = COLORS.TextDim
+        ui.stroke.Color = COLORS.TextDim
+        ui.stroke.Transparency = 0.4
+    elseif def.loaded then
+        ui.btn.Text = icon .. "\n" .. def.title .. '\n<font color="#50E6A0">● ВКЛ — выключить</font>'
+        ui.btn.TextColor3 = COLORS.Text
+        ui.stroke.Color = COLORS.Good
+        ui.stroke.Transparency = 0
     else
-        ui.statusLbl.Text = "⏸ Не загружен"
-        ui.statusLbl.TextColor3 = COLORS.TextDim
-        ui.btn.Text = "▶ ЗАПУСТИТЬ"
+        ui.btn.Text = icon .. "\n" .. def.title .. "\nЗАПУСТИТЬ"
+        ui.btn.TextColor3 = COLORS.Text
+        ui.stroke.Color = GAME_BTN_EDGE
+        ui.stroke.Transparency = 0.25
     end
 end
 
@@ -4044,48 +4055,39 @@ local function registerGameScript(def)
     return def
 end
 
-local function makeGameCard(order, def)
-    local card = createAutoCard(tabGames, order, (def.emoji or "🎮") .. " " .. def.title)
+-- сетка плиток: 3 кнопки в ряд
+local gamesGrid = Instance.new("Frame")
+gamesGrid.Size = UDim2.new(1, 0, 0, 0)
+gamesGrid.AutomaticSize = Enum.AutomaticSize.Y
+gamesGrid.BackgroundTransparency = 1
+gamesGrid.LayoutOrder = 1
+gamesGrid.Parent = tabGames
 
-    local topRow = Instance.new("Frame")
-    topRow.Size = UDim2.new(1, 0, 0, 26)
-    topRow.BackgroundTransparency = 1
-    topRow.LayoutOrder = 1
-    topRow.Parent = card
+local ggl = Instance.new("UIGridLayout")
+ggl.CellSize = UDim2.new(1/3, -6, 0, 96)
+ggl.CellPadding = UDim2.new(0, 6, 0, 8)
+ggl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+ggl.SortOrder = Enum.SortOrder.LayoutOrder
+ggl.Parent = gamesGrid
 
-    local statusLbl = Instance.new("TextLabel")
-    statusLbl.Size = UDim2.new(0.5, 0, 1, 0)
-    statusLbl.BackgroundTransparency = 1
-    statusLbl.Text = "⏸ Не загружен"
-    statusLbl.TextColor3 = COLORS.TextDim
-    statusLbl.Font = Enum.Font.Gotham
-    statusLbl.TextSize = 12
-    statusLbl.TextXAlignment = Enum.TextXAlignment.Left
-    statusLbl.Parent = topRow
-
-    makeHelpBtn(topRow, def.title .. " — что это?", def.help)
-
-    local brow = Instance.new("Frame")
-    brow.Size = UDim2.new(1, 0, 0, 34)
-    brow.BackgroundTransparency = 1
-    brow.LayoutOrder = 2
-    brow.Parent = card
-
+local function makeGameTile(order, def)
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 1, 0)
-    btn.BackgroundColor3 = COLORS.Glass
-    btn.Text = "▶ ЗАПУСТИТЬ"
-    btn.TextColor3 = def.comingSoon and COLORS.TextDim or COLORS.Text
-    btn.Font = Enum.Font.GothamSemibold
-    btn.TextSize = 14
+    btn.LayoutOrder = order
+    btn.BackgroundColor3 = GAME_BTN_COLOR
+    btn.BackgroundTransparency = def.comingSoon and 0.45 or 0
+    btn.BorderSizePixel = 0
+    btn.RichText = true
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 13
+    btn.TextWrapped = true
     btn.AutoButtonColor = false
-    btn.Parent = brow
-    local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 8); bc.Parent = btn
+    btn.Parent = gamesGrid
+    local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 10); bc.Parent = btn
     local bs = Instance.new("UIStroke")
-    bs.Color = def.comingSoon and COLORS.TextDim or COLORS.Accent
-    bs.Thickness = 1; bs.Transparency = 0.5; bs.Parent = btn
+    bs.Thickness = 1
+    bs.Parent = btn
 
-    gameCards[def] = { statusLbl = statusLbl, btn = btn }
+    gameCards[def] = { btn = btn, stroke = bs }
     setGameCardUI(def)
 
     btn.Activated:Connect(function()
@@ -4130,21 +4132,6 @@ local function makeGameCard(order, def)
     end)
 end
 
--- карточка-пояснение сверху
-local gamesNote = createAutoCard(tabGames, 0, "🎮 ИГРОВЫЕ СКРИПТЫ")
-local gnote = Instance.new("TextLabel")
-gnote.Size = UDim2.new(1, 0, 0, 0)
-gnote.AutomaticSize = Enum.AutomaticSize.Y
-gnote.BackgroundTransparency = 1
-gnote.TextWrapped = true
-gnote.Text = "Каждая кнопка запускает скрипт для конкретной игры. Скрипт ВЫКЛЮЧЕН, пока ты не нажал «ЗАПУСТИТЬ»; «ВЫКЛЮЧИТЬ» останавливает его. При закрытии хаба все игровые скрипты выключаются автоматически."
-gnote.TextColor3 = COLORS.TextDim
-gnote.Font = Enum.Font.Gotham
-gnote.TextSize = 12
-gnote.TextXAlignment = Enum.TextXAlignment.Left
-gnote.TextYAlignment = Enum.TextYAlignment.Top
-gnote.Parent = gamesNote
-
 --=== РЕЕСТР ИГРОВЫХ СКРИПТОВ ==========================================
 -- Новая игра = одна запись. Когда скрипт игры готов — добавляем
 -- load = function() ... end, unload = function() ... end и место placeIds.
@@ -4165,7 +4152,7 @@ registerGameScript{
 
 -- строим карточки по реестру
 for gi, def in ipairs(gameScripts) do
-    makeGameCard(gi, def)
+    makeGameTile(gi, def)
 end
 
 switchTab("Info")
@@ -4584,4 +4571,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.1 BETA loaded.")
+print("[HUB UI] ✅ 5.2 BETA loaded.")
