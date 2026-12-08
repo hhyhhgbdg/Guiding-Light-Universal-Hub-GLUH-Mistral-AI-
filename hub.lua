@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.3 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.4 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.3 BETA",
+    Version = "5.4 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,10 +801,11 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.3: С плиток «Игры» убрана надпись «ЗАПУСТИТЬ» — запуск по нажатию на саму плитку; осталось только название игры («СКОРО» — если скрипт ещё в разработке, зелёная обводка и «● ВКЛ» — если запущен, тап выключает).\n" ..
-        "• 5.2: Вкладка «Игры» — новые БОЛЬШИЕ ОРАНЖЕВЫЕ плитки-кнопки (3 в ряд) с названием игры внутри; кнопки «i» убраны; зелёная обводка и «● ВКЛ» — скрипт запущен, тап по плитке выключает его; логика запуска/выключения и авто-выключение при закрытии хаба — прежние.\n" ..
-        "• 5.1: Вкладка «Игры» — основная часть хаба: кнопки игровых скриптов (Super Power Tycoon, DOORS — пока «СКОРО»); каждый скрипт ВЫКЛЮЧЕН, пока не нажата кнопка «ЗАПУСТИТЬ»; при закрытии хаба все игровые скрипты выключаются сами.\n" ..
-        "• 5.0 BETA — ПУБЛИЧНЫЙ БЕТА-РЕЛИЗ: первая версия для реальных игроков; все функции хаба работают (список — в RELEASES.md на GitHub); changelog очищен — новые пункты появятся здесь после обновлений.\n"
+    llbl.Text = "• 5.4: Плитки «Игры»: ровно 3 в ряд и прижаты к левому краю, полностью НЕПРОЗРАЧНЫЕ, пока БЕЗ текста — только оранжевые прямоугольники; запущенный скрипт подсвечивается зелёной обводкой.\n" ..
+        "• 5.3: С плиток «Игры» убрана надпись «ЗАПУСТИТЬ» — запуск по нажатию на саму плитку.\n" ..
+        "• 5.2: Вкладка «Игры» — большие оранжевые плитки-кнопки (3 в ряд) с названием игры внутри; кнопки «i» убраны.\n" ..
+        "• 5.1: Вкладка «Игры» — основная часть хаба: кнопки игровых скриптов (Super Power Tycoon, DOORS — пока «СКОРО»); каждый скрипт ВЫКЛЮЧЕН, пока не нажат запуск; при закрытии хаба все игровые скрипты выключаются сами.\n" ..
+        "• 5.0 BETA — ПУБЛИЧНЫЙ БЕТА-РЕЛИЗ: первая версия для реальных игроков; все функции хаба работают (список — в RELEASES.md на GitHub); changelog очищен.\n"
     llbl.TextColor3 = COLORS.TextDim
     llbl.Font = Enum.Font.Gotham
     llbl.TextSize = 12
@@ -4019,20 +4020,14 @@ local GAME_BTN_EDGE = Color3.fromRGB(255, 185, 105)
 local function setGameCardUI(def)
     local ui = gameCards[def]
     if not ui then return end
-    local icon = def.emoji or "🎮"
-    if def.comingSoon then
-        ui.btn.Text = icon .. "\n" .. def.title .. "\nСКОРО"
-        ui.btn.TextColor3 = COLORS.TextDim
-        ui.stroke.Color = COLORS.TextDim
-        ui.stroke.Transparency = 0.4
-    elseif def.loaded then
-        ui.btn.Text = icon .. "\n" .. def.title .. '\n<font color="#50E6A0">● ВКЛ</font>'
-        ui.btn.TextColor3 = COLORS.Text
+    -- 5.4: пока плитки без текста — состояние показывает только обводка
+    if def.loaded then
         ui.stroke.Color = COLORS.Good
         ui.stroke.Transparency = 0
+    elseif def.comingSoon then
+        ui.stroke.Color = COLORS.TextDim
+        ui.stroke.Transparency = 0.4
     else
-        ui.btn.Text = icon .. "\n" .. def.title
-        ui.btn.TextColor3 = COLORS.Text
         ui.stroke.Color = GAME_BTN_EDGE
         ui.stroke.Transparency = 0.25
     end
@@ -4065,9 +4060,9 @@ gamesGrid.LayoutOrder = 1
 gamesGrid.Parent = tabGames
 
 local ggl = Instance.new("UIGridLayout")
-ggl.CellSize = UDim2.new(1/3, -6, 0, 96)
-ggl.CellPadding = UDim2.new(0, 6, 0, 8)
-ggl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+ggl.CellSize = UDim2.new(1/3, -4, 0, 96)
+ggl.CellPadding = UDim2.new(0, 4, 0, 8)
+ggl.HorizontalAlignment = Enum.HorizontalAlignment.Left
 ggl.SortOrder = Enum.SortOrder.LayoutOrder
 ggl.Parent = gamesGrid
 
@@ -4075,12 +4070,9 @@ local function makeGameTile(order, def)
     local btn = Instance.new("TextButton")
     btn.LayoutOrder = order
     btn.BackgroundColor3 = GAME_BTN_COLOR
-    btn.BackgroundTransparency = def.comingSoon and 0.45 or 0
+    btn.BackgroundTransparency = 0
     btn.BorderSizePixel = 0
-    btn.RichText = true
-    btn.Font = Enum.Font.GothamBold
-    btn.TextSize = 13
-    btn.TextWrapped = true
+    btn.Text = ""
     btn.AutoButtonColor = false
     btn.Parent = gamesGrid
     local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 10); bc.Parent = btn
@@ -4572,4 +4564,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.3 BETA loaded.")
+print("[HUB UI] ✅ 5.4 BETA loaded.")
