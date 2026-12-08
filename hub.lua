@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (4.39) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (4.40) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "4.39",
+    Version = "4.40",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -792,7 +792,7 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 4.39: FE-поза полностью удалена (все попытки исчерпаны — клиентская анимация в этом окружении не реплицируется): из настроек полёта убраны тумблер FE, кнопки стилей, Скан эмоутов и «На стул», весь позовый движок выписан из кода — настройки полёта стали короче и чище; физика полёта не тронута.\n• 4.38: ПОСЛЕДНЯЯ попытка FE — REMOTE-движок: клиентские пути исчерпаны, поэтому хаб заставляет СЕРВЕР проиграть анимацию — сканирует родные RemoteEvent'ы игры (эмоуты, танцы, способности: Emote/Anim/Dance/Sit + Play/Skill/Ability/Power) и аккуратно вызывает их по одному (1 вызов в 1.2 сек, только «сильные» имена, все аргументы безопасно в pcall), статус каждого вызова виден в диагностике (REMOTE: вызван «имя»); новая кнопка «Скан эмоутов» в настройках полёта показывает ВСЕ найденные серверные анимационные RemoteEvent'ы игры — пришли скриншот списка, и мы вызовем нужный точечно; кнопка «На стул» сажает в ближайший стул карты БЕЗ ограничений (включая закреплённые — серверное сиденье реплицируется всегда, даже Anchored), до 80 стадов, с подсказкой расстояния; физика полёта и все локальные слои позы не тронуты.\n• 4.37: Попытка №3 из 3 — SEAT-движок 2.0: клиентские сиденья не реплицируются (4.36), поэтому сажаем персонажа в НАСТОЯЩЕЕ сиденье карты (Seat/VehicleSeat из workspace) — серверное сидение реплицируется само, позу видят ВСЕ игроки, а физика полёта везёт сиденье вместе с телом; если рядом нет свободных незакреплённых сидений, хаб скажет об этом и поза останется локальной.\n• 4.36: Попытка №2 из 3 — SEAT-движок: под персонажем создаётся настоящее невидимое сиденье (Seat), посадка идёт через seat:Sit() — с реальным SeatPart состояние Seated СТАБИЛЬНО (в 4.35 без сиденья humanoid мгновенно вставал, поэтому позы не было даже у тебя), Animate-скрипт играет родную sit-анимацию, а состояние и анимацию реплицирует сама система Roblox; сиденье невидимо, без коллизий и без веса, физика полёта не тронута; при выключении позы сиденье удаляется — персонаж встаёт.\n• 4.35: Попытка №1 из 3 — SIT-движок: при включённой FE-позе персонаж переводится в состояние Seated (hum.Sit) — сидячую анимацию играет штатный Animate-скрипт, а состояние и анимацию реплицирует сама система Roblox (ровно так же, как обычное сидение на стуле), поэтому её должны видеть другие игроки; джойстик работает и в сидении (вектор движения берётся напрямую из PlayerModule); трек и Motor6D-поза остаются фолбэком, если сидение не сработает.\n• 4.34: НОВЫЙ слой FE — ANIMATE-SWAP: подменяем AnimationId прямо внутри папки Animate твоего персонажа, поэтому позу проигрывает ванильный Animate-скрипт штатным путём репликации; при стиле «Свободное» полёт принудительно держит состояние Swimming (бассейное состояние реплицируется), все ID восстанавливаются при выключении.\n• 4.33: FE-поза переписана: загрузка трека идёт асинхронно и не блокирует полёт, трек больше не бракуется по Length, при включении приходит разовая диагностика (инжектор, Animator, кандидаты, результат), локальная фолбэк-поза глушит анимации игры и видна всегда.\n• 4.32: Убран бесконечный поток уведомлений FE-позы — уведомление о треке приходит один раз при включении позы или смене стиля; перезагрузка трека и безуспешные попытки загрузки больше не вызывают повторных уведомлений.\n• 4.31: Движок FE-позы стал трёхслойным: сначала анимации из твоего персонажа (R15), затем встроенные анимации Roblox по ID (sit, swimidle, swim), затем локальная поза; при включении приходит уведомление, какой трек реально играет; «Свободное парение» теперь играет swimidle (парение на спине), чтобы точно отличаться от обычного полёта.\n• 4.30: FE-поза теперь НАСТОЯЩИЙ FE — поза проигрывается как реальная анимация на Animator персонажа, и Roblox сам реплицирует её другим игрокам; «Свободное парение» и «Мудрая левитация» используют стандартные анимации персонажа, работают почти во всех играх; если игра блокирует анимации — поза остаётся локальной с уведомлением.\n• 4.29: Новая настройка «FE-поза» в полёте (⚙) — поза, которую видят другие игроки: «Свободное парение» и «Мудрая левитация» (скрещенные ноги, руки сложены впереди), с плавным покачиванием; стиль меняется на лету.\n• 4.28: «Плавность поворота» в полёте стала ещё мягче — тело доворачивается за камерой более плавно.\n• 4.27: У «Полёта» теперь 2 подсказки: «i» на карточке описывает сам полёт, а «i» в настройках (⚙) — режим «Полёт + ноклип»; добавлены настройки «Плавность поворота» и «Наклон тела за камерой»; окно настроек полёта прокручивается и не выходит за рамку хаба.\n• 4.26: Шестерёнка настроек (⚙) у Полёта — режим «Полёт + ноклип»: в полёте пролетаешь сквозь стены.\n• 4.25: У Полёта появились кнопки − и + для быстрого изменения скорости (как у Скорости и Прыжка).\n• 4.24: Убрано шатание персонажа в полёте — поворот тела теперь держит жёсткий физический констрейнт (AlignOrientation).\n• 4.23: Полёт переработан — на месте персонаж висит в воздухе и не падает; тело стоит ровно и плавно наклоняется в сторону камеры.\n• 4.22: Полёт управляется только джойстиком Roblox (относительно камеры); кнопка прыжка больше не поднимает вверх.\n• 4.21: Все текстовые поля уменьшены и сделаны одного компактного размера; гравитация больше не показывает длинное число (196.1999...).\n• 4.20: Новый модуль Полет — тумблер ВКЛ/ВЫКЛ и текстовое поле скорости (1–500).\n• 4.19: В графе разработчиков указан Vibe Code (Mistral AI).\n• 4.18: Исправлен выход за экран при 2-м размере — масштаб считается от левого верхнего угла окна (так растягивает UIScale).\n• 4.17: Хаб больше не выходит за экран при 2-м размере; текст в окнах 'i' больше не налезает на кнопку — окно расширено.\n• 4.16: Окно настроек ESP не выходит за рамку хаба и прокручивается; прозрачность до 100%.\n• 4.15: Настройки ESP: 15 цветов, поле «Прозрачность», убран пункт Neutral.\n• 4.14: Настройки ESP: радужный режим, показ расстояния до игрока, 10 цветов; убраны «Только рамка» и Team Check.\n• 4.13: Ещё больше прозрачности; на небе 44 звезды и 7 пузырей.\n• 4.12: Панели ещё прозрачнее; фон стал более сине-тёмным.\n• 4.11: Космический фон виден сквозь карточку и сайдбар (полупрозрачные панели).\n• 4.10: Новый дизайн «Луна и космос» — тёмно-синяя тема, мерцающие звёзды, пузыри, большая луна.\n• 4.9: Тумблер NoClip у правого края; ESP-дистанция обновляется в реальном времени; Team Check, пропуск Neutral, ник+HP.\n• 4.8: Окно настроек ESP (⚙): цвет, только рамка, макс. дистанция.\n• 4.7: Шестерёнка настроек перенесена к ESP; тумблер ESP у правого края.\n• 4.6: Модуль ESP — тумблер, подсветка игроков сквозь стены.\n• 4.5: Компактная карточка NoClip, кнопка настроек (⚙) у функции.\n• 4.4: Новый модуль NoClip — тумблер ВКЛ/ВЫКЛ под гравитацией.\n• 4.3: Кнопка 'i' у правого края карточки, на высоте названия функции.\n• 4.2: Фикс полноэкранного режима — окно больше не выезжает за экран.\n• v3.9.2: Кнопки окна не смещаются при resize; прокрутка функций усилена.\n• v3.9.1: Тач-адаптация, фикс notify и JumpPower.\n• v3.9: Иконки помощи 'i' для Speed, Jump и Gravity.\n• v3.8: Модуль Gravity.\n• v3.7: Reset значений при закрытии."
+    llbl.Text = "• 4.40: ВОСЕМЬ новых функций в Main: Infinity Jump (бесконечные прыжки в воздухе, тумблер под Прыжком), Anti-AFK (не выкинет за простой), Fullbright (полная яркость), No Fog (убирает туман), «Без эффектов» (отключает блюр/цветокор/лучи), Зум без лимита (пинч двумя пальцами до 5000 стадов и до первого лица), Время суток (Ночь/Рассвет/День/Закат — только у тебя), Метки-точки возврата (предмет «GLUH Метка» в руку — тап по карте ставит метку, телепорт к метке, уборка меток), Rejoin (перезаход на сервер); у каждой функции подсказка «i»; при закрытии хаба всё аккуратно сбрасывается.\n• 4.39: FE-поза полностью удалена (все попытки исчерпаны — клиентская анимация в этом окружении не реплицируется): из настроек полёта убраны тумблер FE, кнопки стилей, Скан эмоутов и «На стул», весь позовый движок выписан из кода — настройки полёта стали короче и чище; физика полёта не тронута.\n• 4.38: ПОСЛЕДНЯЯ попытка FE — REMOTE-движок: клиентские пути исчерпаны, поэтому хаб заставляет СЕРВЕР проиграть анимацию — сканирует родные RemoteEvent'ы игры (эмоуты, танцы, способности: Emote/Anim/Dance/Sit + Play/Skill/Ability/Power) и аккуратно вызывает их по одному (1 вызов в 1.2 сек, только «сильные» имена, все аргументы безопасно в pcall), статус каждого вызова виден в диагностике (REMOTE: вызван «имя»); новая кнопка «Скан эмоутов» в настройках полёта показывает ВСЕ найденные серверные анимационные RemoteEvent'ы игры — пришли скриншот списка, и мы вызовем нужный точечно; кнопка «На стул» сажает в ближайший стул карты БЕЗ ограничений (включая закреплённые — серверное сиденье реплицируется всегда, даже Anchored), до 80 стадов, с подсказкой расстояния; физика полёта и все локальные слои позы не тронуты.\n• 4.37: Попытка №3 из 3 — SEAT-движок 2.0: клиентские сиденья не реплицируются (4.36), поэтому сажаем персонажа в НАСТОЯЩЕЕ сиденье карты (Seat/VehicleSeat из workspace) — серверное сидение реплицируется само, позу видят ВСЕ игроки, а физика полёта везёт сиденье вместе с телом; если рядом нет свободных незакреплённых сидений, хаб скажет об этом и поза останется локальной.\n• 4.36: Попытка №2 из 3 — SEAT-движок: под персонажем создаётся настоящее невидимое сиденье (Seat), посадка идёт через seat:Sit() — с реальным SeatPart состояние Seated СТАБИЛЬНО (в 4.35 без сиденья humanoid мгновенно вставал, поэтому позы не было даже у тебя), Animate-скрипт играет родную sit-анимацию, а состояние и анимацию реплицирует сама система Roblox; сиденье невидимо, без коллизий и без веса, физика полёта не тронута; при выключении позы сиденье удаляется — персонаж встаёт.\n• 4.35: Попытка №1 из 3 — SIT-движок: при включённой FE-позе персонаж переводится в состояние Seated (hum.Sit) — сидячую анимацию играет штатный Animate-скрипт, а состояние и анимацию реплицирует сама система Roblox (ровно так же, как обычное сидение на стуле), поэтому её должны видеть другие игроки; джойстик работает и в сидении (вектор движения берётся напрямую из PlayerModule); трек и Motor6D-поза остаются фолбэком, если сидение не сработает.\n• 4.34: НОВЫЙ слой FE — ANIMATE-SWAP: подменяем AnimationId прямо внутри папки Animate твоего персонажа, поэтому позу проигрывает ванильный Animate-скрипт штатным путём репликации; при стиле «Свободное» полёт принудительно держит состояние Swimming (бассейное состояние реплицируется), все ID восстанавливаются при выключении.\n• 4.33: FE-поза переписана: загрузка трека идёт асинхронно и не блокирует полёт, трек больше не бракуется по Length, при включении приходит разовая диагностика (инжектор, Animator, кандидаты, результат), локальная фолбэк-поза глушит анимации игры и видна всегда.\n• 4.32: Убран бесконечный поток уведомлений FE-позы — уведомление о треке приходит один раз при включении позы или смене стиля; перезагрузка трека и безуспешные попытки загрузки больше не вызывают повторных уведомлений.\n• 4.31: Движок FE-позы стал трёхслойным: сначала анимации из твоего персонажа (R15), затем встроенные анимации Roblox по ID (sit, swimidle, swim), затем локальная поза; при включении приходит уведомление, какой трек реально играет; «Свободное парение» теперь играет swimidle (парение на спине), чтобы точно отличаться от обычного полёта.\n• 4.30: FE-поза теперь НАСТОЯЩИЙ FE — поза проигрывается как реальная анимация на Animator персонажа, и Roblox сам реплицирует её другим игрокам; «Свободное парение» и «Мудрая левитация» используют стандартные анимации персонажа, работают почти во всех играх; если игра блокирует анимации — поза остаётся локальной с уведомлением.\n• 4.29: Новая настройка «FE-поза» в полёте (⚙) — поза, которую видят другие игроки: «Свободное парение» и «Мудрая левитация» (скрещенные ноги, руки сложены впереди), с плавным покачиванием; стиль меняется на лету.\n• 4.28: «Плавность поворота» в полёте стала ещё мягче — тело доворачивается за камерой более плавно.\n• 4.27: У «Полёта» теперь 2 подсказки: «i» на карточке описывает сам полёт, а «i» в настройках (⚙) — режим «Полёт + ноклип»; добавлены настройки «Плавность поворота» и «Наклон тела за камерой»; окно настроек полёта прокручивается и не выходит за рамку хаба.\n• 4.26: Шестерёнка настроек (⚙) у Полёта — режим «Полёт + ноклип»: в полёте пролетаешь сквозь стены.\n• 4.25: У Полёта появились кнопки − и + для быстрого изменения скорости (как у Скорости и Прыжка).\n• 4.24: Убрано шатание персонажа в полёте — поворот тела теперь держит жёсткий физический констрейнт (AlignOrientation).\n• 4.23: Полёт переработан — на месте персонаж висит в воздухе и не падает; тело стоит ровно и плавно наклоняется в сторону камеры.\n• 4.22: Полёт управляется только джойстиком Roblox (относительно камеры); кнопка прыжка больше не поднимает вверх.\n• 4.21: Все текстовые поля уменьшены и сделаны одного компактного размера; гравитация больше не показывает длинное число (196.1999...).\n• 4.20: Новый модуль Полет — тумблер ВКЛ/ВЫКЛ и текстовое поле скорости (1–500).\n• 4.19: В графе разработчиков указан Vibe Code (Mistral AI).\n• 4.18: Исправлен выход за экран при 2-м размере — масштаб считается от левого верхнего угла окна (так растягивает UIScale).\n• 4.17: Хаб больше не выходит за экран при 2-м размере; текст в окнах 'i' больше не налезает на кнопку — окно расширено.\n• 4.16: Окно настроек ESP не выходит за рамку хаба и прокручивается; прозрачность до 100%.\n• 4.15: Настройки ESP: 15 цветов, поле «Прозрачность», убран пункт Neutral.\n• 4.14: Настройки ESP: радужный режим, показ расстояния до игрока, 10 цветов; убраны «Только рамка» и Team Check.\n• 4.13: Ещё больше прозрачности; на небе 44 звезды и 7 пузырей.\n• 4.12: Панели ещё прозрачнее; фон стал более сине-тёмным.\n• 4.11: Космический фон виден сквозь карточку и сайдбар (полупрозрачные панели).\n• 4.10: Новый дизайн «Луна и космос» — тёмно-синяя тема, мерцающие звёзды, пузыри, большая луна.\n• 4.9: Тумблер NoClip у правого края; ESP-дистанция обновляется в реальном времени; Team Check, пропуск Neutral, ник+HP.\n• 4.8: Окно настроек ESP (⚙): цвет, только рамка, макс. дистанция.\n• 4.7: Шестерёнка настроек перенесена к ESP; тумблер ESP у правого края.\n• 4.6: Модуль ESP — тумблер, подсветка игроков сквозь стены.\n• 4.5: Компактная карточка NoClip, кнопка настроек (⚙) у функции.\n• 4.4: Новый модуль NoClip — тумблер ВКЛ/ВЫКЛ под гравитацией.\n• 4.3: Кнопка 'i' у правого края карточки, на высоте названия функции.\n• 4.2: Фикс полноэкранного режима — окно больше не выезжает за экран.\n• v3.9.2: Кнопки окна не смещаются при resize; прокрутка функций усилена.\n• v3.9.1: Тач-адаптация, фикс notify и JumpPower.\n• v3.9: Иконки помощи 'i' для Speed, Jump и Gravity.\n• v3.8: Модуль Gravity.\n• v3.7: Reset значений при закрытии."
     llbl.TextColor3 = COLORS.TextDim
     llbl.Font = Enum.Font.Gotham
     llbl.TextSize = 12
@@ -2274,6 +2274,369 @@ local function makeGearBtn(parentRow, onActivate)
     end
 end
 
+--=== 4.40: НОВЫЕ ФУНКЦИИ — Infinity Jump, Anti-AFK, Fullbright, No Fog,
+--=== эффекты, зум, время суток, метки, Rejoin ===
+local infJumpOn = false
+local infJumpConn = nil
+local antiAfkOn = false
+local afkConn = nil
+local fullbrightOn = false
+local fbSaved = nil
+local noFogOn = false
+local nfSaved = nil
+local nfAtmSaved = {}
+local noEffectsOn = false
+local fxSaved = {}
+local fxConn = nil
+local zoomUnlockedOn = false
+local zoomSaved = nil
+local timeCustomOn = false
+local timeSaved = nil
+local timePreset = 0
+local wpFolder = nil
+local wpTool = nil
+local VirtualUser = game:GetService("VirtualUser")
+local Lighting = game:GetService("Lighting")
+
+local FX_CLASSES = {
+    ColorCorrectionEffect = true,
+    BlurEffect = true,
+    SunRaysEffect = true,
+    BloomEffect = true,
+    DepthOfFieldEffect = true
+}
+
+local function setInfJump(on)
+    infJumpOn = on
+    if on then
+        if not infJumpConn then
+            infJumpConn = UIS.JumpRequest:Connect(function()
+                if not infJumpOn then return end
+                local ch = LP.Character
+                local h = ch and ch:FindFirstChildOfClass("Humanoid")
+                if h and h.Health > 0 then
+                    pcall(function()
+                        h:ChangeState(Enum.HumanoidStateType.Jumping)
+                    end)
+                end
+            end)
+        end
+    else
+        if infJumpConn then
+            infJumpConn:Disconnect()
+            infJumpConn = nil
+        end
+    end
+end
+
+local function setAntiAfk(on)
+    antiAfkOn = on
+    if on then
+        if not afkConn then
+            afkConn = LP.Idled:Connect(function()
+                if not antiAfkOn then return end
+                pcall(function()
+                    VirtualUser:CaptureController()
+                    VirtualUser:ClickButton2(Vector2.new())
+                end)
+            end)
+        end
+    else
+        if afkConn then
+            afkConn:Disconnect()
+            afkConn = nil
+        end
+    end
+end
+
+local function setFullbright(on)
+    fullbrightOn = on
+    if on then
+        if not fbSaved then
+            fbSaved = {
+                amb = Lighting.Ambient,
+                out = Lighting.OutdoorAmbient,
+                br = Lighting.Brightness,
+                shadows = Lighting.GlobalShadows
+            }
+        end
+        pcall(function()
+            Lighting.Ambient = Color3.new(1, 1, 1)
+            Lighting.OutdoorAmbient = Color3.new(1, 1, 1)
+            Lighting.Brightness = 3
+            Lighting.GlobalShadows = false
+        end)
+    else
+        if fbSaved then
+            pcall(function()
+                Lighting.Ambient = fbSaved.amb
+                Lighting.OutdoorAmbient = fbSaved.out
+                Lighting.Brightness = fbSaved.br
+                Lighting.GlobalShadows = fbSaved.shadows
+            end)
+        end
+    end
+end
+
+local function setNoFog(on)
+    noFogOn = on
+    if on then
+        if not nfSaved then
+            nfSaved = { fs = Lighting.FogStart, fe = Lighting.FogEnd, fc = Lighting.FogColor }
+            nfAtmSaved = {}
+            pcall(function()
+                for _, a in ipairs(Lighting:GetChildren()) do
+                    if a:IsA("Atmosphere") then
+                        table.insert(nfAtmSaved, { a = a, d = a.Density, h = a.Haze, g = a.Glare })
+                    end
+                end
+            end)
+        end
+        pcall(function()
+            Lighting.FogEnd = 100000
+            Lighting.FogStart = 0
+            for _, e in ipairs(nfAtmSaved) do
+                pcall(function()
+                    e.a.Density = 0
+                    e.a.Haze = 0
+                    e.a.Glare = 0
+                end)
+            end
+        end)
+    else
+        if nfSaved then
+            pcall(function()
+                Lighting.FogStart = nfSaved.fs
+                Lighting.FogEnd = nfSaved.fe
+                Lighting.FogColor = nfSaved.fc
+                for _, e in ipairs(nfAtmSaved) do
+                    pcall(function()
+                        e.a.Density = e.d
+                        e.a.Haze = e.h
+                        e.a.Glare = e.g
+                    end)
+                end
+            end)
+            nfAtmSaved = {}
+        end
+    end
+end
+
+local function setNoEffects(on)
+    noEffectsOn = on
+    if on then
+        fxSaved = {}
+        pcall(function()
+            for _, cont in ipairs({ Lighting, workspace.CurrentCamera }) do
+                if cont then
+                    for _, e in ipairs(cont:GetDescendants()) do
+                        if FX_CLASSES[e.ClassName] then
+                            local en = true
+                            pcall(function() en = e.Enabled end)
+                            fxSaved[#fxSaved + 1] = e
+                            pcall(function() e.Enabled = false end)
+                        end
+                    end
+                end
+            end
+        end)
+        if not fxConn then
+            fxConn = Lighting.ChildAdded:Connect(function(c)
+                if noEffectsOn and FX_CLASSES[c.ClassName] then
+                    tWait(0.1)
+                    pcall(function() c.Enabled = false end)
+                end
+            end)
+        end
+    else
+        if fxConn then
+            fxConn:Disconnect()
+            fxConn = nil
+        end
+        for _, e in ipairs(fxSaved) do
+            pcall(function()
+                if e and e.Parent then
+                    e.Enabled = true
+                end
+            end)
+        end
+        fxSaved = {}
+    end
+end
+
+local function setZoomUnlock(on)
+    zoomUnlockedOn = on
+    if on then
+        if not zoomSaved then
+            zoomSaved = {
+                mx = LP.CameraMaxZoomDistance,
+                mn = LP.CameraMinZoomDistance
+            }
+        end
+        pcall(function()
+            LP.CameraMaxZoomDistance = 5000
+            LP.CameraMinZoomDistance = 0.5
+        end)
+    else
+        if zoomSaved then
+            pcall(function()
+                LP.CameraMaxZoomDistance = zoomSaved.mx
+                LP.CameraMinZoomDistance = zoomSaved.mn
+            end)
+        end
+    end
+end
+
+local function applyTimePreset(hour)
+    timePreset = hour
+    if timeCustomOn then
+        pcall(function() Lighting.ClockTime = hour end)
+    end
+end
+
+local function setTimeCustom(on)
+    timeCustomOn = on
+    if on then
+        if not timeSaved then
+            timeSaved = Lighting.ClockTime
+        end
+        pcall(function() Lighting.ClockTime = timePreset end)
+    else
+        if timeSaved then
+            pcall(function() Lighting.ClockTime = timeSaved end)
+        end
+    end
+end
+
+local function wpFolderGet()
+    if wpFolder and wpFolder.Parent then return wpFolder end
+    wpFolder = Instance.new("Folder")
+    wpFolder.Name = "GLUH_Waypoints"
+    pcall(function() wpFolder.Parent = workspace end)
+    return wpFolder
+end
+
+local function raycastPlacePos()
+    local cam = workspace.CurrentCamera
+    local ch = LP.Character
+    if not cam or not ch then return nil end
+    local origin = cam.CFrame.Position
+    local dir = cam.CFrame.LookVector * 500
+    local ok, res = pcall(function()
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.FilterDescendantsInstances = { ch }
+        return workspace:Raycast(origin, dir, params)
+    end)
+    if ok and res then
+        return res.Position + Vector3.new(0, 1.5, 0)
+    end
+    return origin + dir
+end
+
+local function placeWaypointAt(pos)
+    local f = wpFolderGet()
+    local p = Instance.new("Part")
+    p.Size = Vector3.new(1.2, 1.2, 1.2)
+    p.Position = pos
+    p.Anchored = true
+    p.CanCollide = false
+    p.Material = Enum.Material.Neon
+    p.Color = COLORS.Accent
+    p.Transparency = 0.3
+    p.Name = "WP" .. tostring(#f:GetChildren() + 1)
+    p.Parent = f
+    local bb = Instance.new("BillboardGui")
+    bb.Size = UDim2.new(0, 120, 0, 24)
+    bb.StudsOffset = Vector3.new(0, 2, 0)
+    bb.AlwaysOnTop = true
+    bb.Parent = p
+    local t = Instance.new("TextLabel")
+    t.Size = UDim2.new(1, 0, 1, 0)
+    t.BackgroundTransparency = 1
+    t.Text = "GLUH метка " .. tostring(#f:GetChildren())
+    t.TextColor3 = COLORS.Accent
+    t.Font = Enum.Font.GothamBold
+    t.TextSize = 12
+    t.Parent = bb
+    notify("Метка поставлена (#" .. tostring(#f:GetChildren()) .. ")", "Good")
+end
+
+local function teleportToWaypoint()
+    local f = wpFolderGet()
+    local list = f:GetChildren()
+    if #list == 0 then
+        notify("Меток нет — сначала поставь метку", "Warn")
+        return
+    end
+    local target = list[#list]
+    local ch = LP.Character
+    local root = ch and ch:FindFirstChild("HumanoidRootPart")
+    if root then
+        pcall(function()
+            root.CFrame = CFrame.new(target.Position + Vector3.new(0, 3, 0))
+        end)
+        notify("Телепорт к метке «" .. target.Name .. "»", "Good")
+    end
+end
+
+local function clearWaypoints()
+    local f = wpFolderGet()
+    local n = #f:GetChildren()
+    for _, c in ipairs(f:GetChildren()) do
+        pcall(function() c:Destroy() end)
+    end
+    notify("Убрано меток: " .. tostring(n))
+end
+
+local function giveWaypointTool()
+    if wpTool and wpTool.Parent then
+        notify("Предмет «GLUH Метка» уже в инвентаре")
+        return
+    end
+    local tool = Instance.new("Tool")
+    tool.Name = "GLUH Метка"
+    tool.ToolTip = "Тапни по экрану — поставит метку"
+    tool.RequiresHandle = true
+    tool.CanBeDropped = false
+    local hnd = Instance.new("Part")
+    hnd.Name = "Handle"
+    hnd.Size = Vector3.new(0.4, 0.4, 1.2)
+    hnd.Material = Enum.Material.Neon
+    hnd.Color = COLORS.Accent
+    hnd.CanCollide = false
+    hnd.Massless = true
+    hnd.Parent = tool
+    tool.Activated:Connect(function()
+        local pos = raycastPlacePos()
+        if pos then
+            placeWaypointAt(pos)
+        end
+    end)
+    pcall(function()
+        tool.Parent = LP:FindFirstChild("Backpack") or LP
+    end)
+    wpTool = tool
+    notify("Предмет «GLUH Метка» выдан — возьми в руку и тапни по карте", "Good")
+end
+
+local function rejoinServer()
+    notify("Перезахожу на сервер...", "Good")
+    pcall(function()
+        game:GetService("TeleportService"):Teleport(game.PlaceId, LP)
+    end)
+end
+
+local function resetAllNewFeatures()
+    setInfJump(false)
+    setAntiAfk(false)
+    setFullbright(false)
+    setNoFog(false)
+    setNoEffects(false)
+    setZoomUnlock(false)
+    setTimeCustom(false)
+end
+
 local function buildMainTab()
     local spdCard = createAutoCard(tabMain, 1, "СКОРОСТЬ БЕГА")
 
@@ -2577,7 +2940,7 @@ local function buildMainTab()
     end
 
     -- 3. CARD GRAVITY (WITH HELP ICON)
-    local gvcCard = createAutoCard(tabMain, 3, "ГРАВИТАЦИЯ МИРА")
+    local gvcCard = createAutoCard(tabMain, 4, "ГРАВИТАЦИЯ МИРА")
 
     local gvHeaderRow = Instance.new("Frame")
     gvHeaderRow.Size = UDim2.new(1, 0, 0, 26)
@@ -2729,7 +3092,7 @@ local function buildMainTab()
     end
 
     -- 4. CARD NOCLIP (TOGGLE)
-    local ncCard = createAutoCard(tabMain, 4, "НОКЛИП")
+    local ncCard = createAutoCard(tabMain, 5, "НОКЛИП")
 
     local ncTopRow = Instance.new("Frame")
     ncTopRow.Size = UDim2.new(1, 0, 0, 26)
@@ -2805,7 +3168,7 @@ local function buildMainTab()
     updateNoclipUI()
 
     -- 5. CARD ESP (TOGGLE)
-    local espCard = createAutoCard(tabMain, 5, "ПОДСВЕТКА ИГРОКОВ")
+    local espCard = createAutoCard(tabMain, 6, "ПОДСВЕТКА ИГРОКОВ")
 
     local esTopRow = Instance.new("Frame")
     esTopRow.Size = UDim2.new(1, 0, 0, 26)
@@ -2883,7 +3246,7 @@ local function buildMainTab()
     updateEspUI()
 
     -- 6. CARD FLY (TOGGLE + SPEED)
-    local flyCard = createAutoCard(tabMain, 6, "ПОЛЕТ")
+    local flyCard = createAutoCard(tabMain, 7, "ПОЛЕТ")
 
     local flTopRow = Instance.new("Frame")
     flTopRow.Size = UDim2.new(1, 0, 0, 26)
@@ -3048,6 +3411,282 @@ local function buildMainTab()
             notify("Полет выключен")
         end
     end)
+
+    --=== ХЕЛПЕРЫ 4.40: универсальные карточки ===
+    local function makeSimpleToggleCard(order, title, labelText, helpTitle, helpDesc, isOn, applyOn, onMsg, offMsg)
+        local card = createAutoCard(tabMain, order, title)
+        local topRow = Instance.new("Frame")
+        topRow.Size = UDim2.new(1, 0, 0, 26)
+        topRow.BackgroundTransparency = 1
+        topRow.LayoutOrder = 1
+        topRow.Parent = card
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(0.5, 0, 1, 0)
+        lbl.BackgroundTransparency = 1
+        lbl.Text = labelText
+        lbl.TextColor3 = COLORS.TextDim
+        lbl.Font = Enum.Font.Gotham
+        lbl.TextSize = 12
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.Parent = topRow
+        makeHelpBtn(topRow, helpTitle, helpDesc)
+        local midRow = Instance.new("Frame")
+        midRow.Size = UDim2.new(1, 0, 0, 28)
+        midRow.BackgroundTransparency = 1
+        midRow.LayoutOrder = 2
+        midRow.Parent = card
+        local status = Instance.new("TextLabel")
+        status.Size = UDim2.new(0, 70, 1, 0)
+        status.AnchorPoint = Vector2.new(1, 0.5)
+        status.Position = UDim2.new(1, -(44 + 8), 0.5, 0)
+        status.BackgroundTransparency = 1
+        status.Text = "ВЫКЛ"
+        status.TextColor3 = COLORS.TextDim
+        status.Font = Enum.Font.GothamBold
+        status.TextSize = 12
+        status.TextXAlignment = Enum.TextXAlignment.Right
+        status.Parent = midRow
+        local tog = Instance.new("TextButton")
+        tog.Size = UDim2.new(0, 44, 0, 22)
+        tog.AnchorPoint = Vector2.new(1, 0.5)
+        tog.Position = UDim2.new(1, -2, 0.5, 0)
+        tog.BackgroundColor3 = COLORS.Glass
+        tog.Text = ""
+        tog.AutoButtonColor = false
+        tog.Parent = midRow
+        local tgc = Instance.new("UICorner"); tgc.CornerRadius = UDim.new(1, 0); tgc.Parent = tog
+        local tgs = Instance.new("UIStroke"); tgs.Color = COLORS.TextDim; tgs.Thickness = 1; tgs.Transparency = 0.5; tgs.Parent = tog
+        local knob = Instance.new("Frame")
+        knob.Size = UDim2.fromOffset(16, 16)
+        knob.AnchorPoint = Vector2.new(0, 0.5)
+        knob.Position = UDim2.new(0, 3, 0.5, 0)
+        knob.BackgroundColor3 = COLORS.TextDim
+        knob.BorderSizePixel = 0
+        knob.ZIndex = 2
+        knob.Parent = tog
+        local knc = Instance.new("UICorner"); knc.CornerRadius = UDim.new(1, 0); knc.Parent = knob
+        local function refresh()
+            local on = isOn()
+            tog.BackgroundColor3 = on and COLORS.Good or COLORS.Glass
+            tgs.Color = on and COLORS.Good or COLORS.TextDim
+            knob.Position = on and UDim2.new(1, -19, 0.5, 0) or UDim2.new(0, 3, 0.5, 0)
+            knob.BackgroundColor3 = on and COLORS.Text or COLORS.TextDim
+            status.Text = on and "ВКЛ" or "ВЫКЛ"
+            status.TextColor3 = on and COLORS.Good or COLORS.TextDim
+        end
+        tog.Activated:Connect(function()
+            applyOn(not isOn())
+            refresh()
+            if isOn() then
+                notify(onMsg, "Good")
+            else
+                notify(offMsg)
+            end
+        end)
+        refresh()
+        return card
+    end
+
+    local function makeButtonCard(order, title, labelText, helpTitle, helpDesc, rows)
+        local card = createAutoCard(tabMain, order, title)
+        local topRow = Instance.new("Frame")
+        topRow.Size = UDim2.new(1, 0, 0, 26)
+        topRow.BackgroundTransparency = 1
+        topRow.LayoutOrder = 1
+        topRow.Parent = card
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(0.5, 0, 1, 0)
+        lbl.BackgroundTransparency = 1
+        lbl.Text = labelText
+        lbl.TextColor3 = COLORS.TextDim
+        lbl.Font = Enum.Font.Gotham
+        lbl.TextSize = 12
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.Parent = topRow
+        makeHelpBtn(topRow, helpTitle, helpDesc)
+        for ri, rowBtns in ipairs(rows) do
+            local brow = Instance.new("Frame")
+            brow.Size = UDim2.new(1, 0, 0, 30)
+            brow.BackgroundTransparency = 1
+            brow.LayoutOrder = 1 + ri
+            brow.Parent = card
+            local bl = Instance.new("UIListLayout")
+            bl.FillDirection = Enum.FillDirection.Horizontal
+            bl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+            bl.VerticalAlignment = Enum.VerticalAlignment.Center
+            bl.SortOrder = Enum.SortOrder.LayoutOrder
+            bl.Padding = UDim.new(0, 6)
+            bl.Parent = brow
+            for bi, btn in ipairs(rowBtns) do
+                local b = Instance.new("TextButton")
+                b.Size = UDim2.fromOffset(btn.w or 110, 28)
+                b.BackgroundColor3 = COLORS.Glass
+                b.Text = btn.txt
+                b.TextColor3 = COLORS.Text
+                b.Font = Enum.Font.GothamSemibold
+                b.TextSize = 12
+                b.AutoButtonColor = false
+                b.LayoutOrder = bi
+                b.Parent = brow
+                local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 8); bc.Parent = b
+                local bs = Instance.new("UIStroke"); bs.Color = COLORS.Accent; bs.Thickness = 1; bs.Transparency = 0.5; bs.Parent = b
+                b.Activated:Connect(btn.act)
+            end
+        end
+        return card
+    end
+
+    -- 3. CARD INFINITY JUMP (TOGGLE) — под Прыжком
+    makeSimpleToggleCard(3, "INFINITY JUMP", "Бесконечный прыжок:",
+        "Что такое Infinity Jump?",
+        "Позволяет прыгать прямо в воздухе — сколько угодно раз подряд.\n\n" ..
+        "• ВКЛ: тапай кнопку прыжка даже когда ты в воздухе.\n" ..
+        "• ВЫКЛ: обычный прыжок.\n" ..
+        "• Работает и на земле, и в полёте, и над пропастью.",
+        function() return infJumpOn end,
+        function(v) setInfJump(v) end,
+        "Infinity Jump включён", "Infinity Jump выключен")
+
+    -- 8. CARD ANTI-AFK
+    makeSimpleToggleCard(8, "ANTI-AFK", "Не выкидывать за простой:",
+        "Что такое Anti-AFK?",
+        "Не даёт Roblox выкинуть тебя из игры за простой (AFK-кик).\n\n" ..
+        "• ВКЛ: хаб имитирует активность, когда ты не трогаешь планшет.\n" ..
+        "• Полезно для долгого фарма и пока ты спишь/учишься.\n" ..
+        "• Работает всегда, пока открыт хаб.",
+        function() return antiAfkOn end,
+        function(v) setAntiAfk(v) end,
+        "Anti-AFK включён — за простой не выкинет", "Anti-AFK выключен")
+
+    -- 9. CARD FULLBRIGHT
+    makeSimpleToggleCard(9, "FULLBRIGHT", "Полная яркость:",
+        "Что такое Fullbright?",
+        "Убирает всю темноту — мир полностью освещён.\n\n" ..
+        "• ВКЛ: яркость максимальная, тени выключены.\n" ..
+        "• ВЫКЛ: освещение игры возвращается.\n" ..
+        "• Видно только тебе — другие игроки не заметят.\n" ..
+        "• Идеально для тёмных игр и подвалов.",
+        function() return fullbrightOn end,
+        function(v) setFullbright(v) end,
+        "Fullbright включён — темноты больше нет", "Fullbright выключен — освещение игры вернулось")
+
+    -- 10. CARD NO FOG
+    makeSimpleToggleCard(10, "NO FOG", "Убрать туман:",
+        "Что такое No Fog?",
+        "Убирает туман и атмосферную дымку — вид открывается далеко.\n\n" ..
+        "• ВКЛ: туман снят, горизонт чистый.\n" ..
+        "• ВЫКЛ: туман возвращается.\n" ..
+        "• В связке с Fullbright видно максимально далеко.\n" ..
+        "• Видно только тебе.",
+        function() return noFogOn end,
+        function(v) setNoFog(v) end,
+        "No Fog включён — туман убран", "No Fog выключен — туман вернулся")
+
+    -- 11. CARD NO EFFECTS
+    makeSimpleToggleCard(11, "БЕЗ ЭФФЕКТОВ", "Убрать экранные эффекты:",
+        "Что убирает «Без эффектов»?",
+        "Отключает экранные эффекты игры: блюр, цветокоррекцию, солнечные лучи, блум и глубину резкости.\n\n" ..
+        "• ВКЛ: картинка чистая, ничего не заслоняет экран.\n" ..
+        "• ВЫКЛ: эффекты игры возвращаются.\n" ..
+        "• Также поднимает FPS в играх с тяжёлыми эффектами.",
+        function() return noEffectsOn end,
+        function(v) setNoEffects(v) end,
+        "Экранные эффекты отключены", "Экранные эффекты возвращены")
+
+    -- 12. CARD ZOOM UNLOCK
+    makeSimpleToggleCard(12, "ЗУМ КАМЕРЫ", "Зум без лимита (пинч):",
+        "Что такое Зум без лимита?",
+        "Снимает лимит отдаления/приближения камеры.\n\n" ..
+        "• ВКЛ: разводи двумя пальцами — отдаляйся до 5000 стадов;\n  своди — приближай вплотную до первого лица.\n" ..
+        "• ВЫКЛ: стандартные лимиты игры.\n" ..
+        "• Отлично для осмотра тайкуна и поиска игроков.",
+        function() return zoomUnlockedOn end,
+        function(v) setZoomUnlock(v) end,
+        "Зум без лимита: пинч двумя пальцами до 5000 стадов", "Зум возвращён к лимитам игры")
+
+    -- 13. CARD ВРЕМЯ СУТОК
+    local timeCard = makeSimpleToggleCard(13, "ВРЕМЯ СУТОК", "Своё время суток:",
+        "Что такое Смена времени суток?",
+        "Меняет время суток — только на твоём экране.\n\n" ..
+        "• ВКЛ: применяет выбранное время (по умолчанию — ночь со звёздами).\n" ..
+        "• Кнопки ниже: Ночь (0:00), Рассвет (6:00), День (12:00), Закат (18:00).\n" ..
+        "• ВЫКЛ: время игры возвращается.\n" ..
+        "• Красиво подсвечивает неон тайкунов ночью.",
+        function() return timeCustomOn end,
+        function(v) setTimeCustom(v) end,
+        "Своё время суток включено", "Время суток игры возвращено")
+
+    local timePresRow = Instance.new("Frame")
+    timePresRow.Size = UDim2.new(1, 0, 0, 30)
+    timePresRow.BackgroundTransparency = 1
+    timePresRow.LayoutOrder = 3
+    timePresRow.Parent = timeCard
+    local tpl = Instance.new("UIListLayout")
+    tpl.FillDirection = Enum.FillDirection.Horizontal
+    tpl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    tpl.VerticalAlignment = Enum.VerticalAlignment.Center
+    tpl.SortOrder = Enum.SortOrder.LayoutOrder
+    tpl.Padding = UDim.new(0, 6)
+    tpl.Parent = timePresRow
+    local timePresets = {
+        { txt = "Ночь", val = 0 },
+        { txt = "Рассвет", val = 6 },
+        { txt = "День", val = 12 },
+        { txt = "Закат", val = 18 }
+    }
+    for _, pr in ipairs(timePresets) do
+        local pb = Instance.new("TextButton")
+        pb.Size = UDim2.new(0, 72, 0, 28)
+        pb.BackgroundColor3 = COLORS.Glass
+        pb.Text = pr.txt
+        pb.TextColor3 = COLORS.Text
+        pb.Font = Enum.Font.GothamSemibold
+        pb.TextSize = 12
+        pb.AutoButtonColor = false
+        pb.Parent = timePresRow
+        local pbc = Instance.new("UICorner"); pbc.CornerRadius = UDim.new(0, 8); pbc.Parent = pb
+        local pbs = Instance.new("UIStroke"); pbs.Color = COLORS.Accent; pbs.Thickness = 1; pbs.Transparency = 0.5; pbs.Parent = pb
+        pb.Activated:Connect(function()
+            applyTimePreset(pr.val)
+            notify("Время: " .. pr.txt)
+        end)
+    end
+
+    -- 14. CARD МЕТКИ (WAYPOINTS)
+    makeButtonCard(14, "МЕТКИ — ТОЧКИ ВОЗВРАТА", "Метка на карте:",
+        "Как работают Метки?",
+        "Метки-точки возврата: поставь метку в любом месте и вернись в неё телепортом.\n\n" ..
+        "• «Метка в руку» — выдаёт предмет GLUH Метка: возьми его в руку и тапни по карте — метка поставится в место прицела.\n" ..
+        "• «Метка тут» — ставит метку прямо под тобой.\n" ..
+        "• «К метке» — телепорт к последней поставленной метке.\n" ..
+        "• «Убрать» — удаляет все метки.\n" ..
+        "• Метки видны только тебе.",
+        {
+            {
+                { txt = "Метка в руку", w = 120, act = giveWaypointTool },
+                { txt = "Метка тут", w = 100, act = function()
+                    local pos = raycastPlacePos()
+                    if pos then placeWaypointAt(pos) end
+                end }
+            },
+            {
+                { txt = "К метке", w = 100, act = teleportToWaypoint },
+                { txt = "Убрать метки", w = 120, act = clearWaypoints }
+            }
+        })
+
+    -- 15. CARD REJOIN
+    makeButtonCard(15, "REJOIN", "Перезайти на сервер:",
+        "Что делает Rejoin?",
+        "Перезапускает тебя на сервер этой же игры.\n\n" ..
+        "• Полезно при лагах, багах или если застрял в текстурах.\n" ..
+        "• ВНИМАНИЕ: в тайкунах прогресс хранится на сервере — после перезахода тайкун начнётся заново!\n" ..
+        "• Купленное за Robux и данные профиля НЕ теряются.",
+        {
+            {
+                { txt = "Перезайти на сервер", w = 180, act = rejoinServer }
+            }
+        })
 
     updateFlyUI()
 end
@@ -3266,6 +3905,7 @@ closeBtn.Activated:Connect(function()
     setNoclip(false)
     setEsp(false)
     setFly(false)
+    resetAllNewFeatures()
 
     local char = LP.Character
     if char and char:FindFirstChildOfClass("Humanoid") then
@@ -3481,4 +4121,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 4.39 loaded.")
+print("[HUB UI] ✅ 4.40 loaded.")
