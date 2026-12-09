@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.31 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.32 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.31 BETA",
+    Version = "5.32 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.31: в ПОЛНОЭКРАННОМ режиме окно подскрипта больше НЕ перетаскивается (drag отключён); в обычном и увеличенном размере — тянется за шапку и подзаголовок, как раньше.\n" ..
+    llbl.Text = "• 5.32: ПО ФИДБЕКУ: 1) ЗВУКИ СУЩНОСТЕЙ: Rush/Ambush/Screech больше НЕ глушатся — теперь проверяется не только имя звука, но и имена ВСЕХ родителей (модель сущности) до 6 уровней вверх, поэтому предупреждающие звуки звучат всегда. 2) Окно настроек бустера теперь ЖИВЁТ ВНУТРИ панели подскрипта: не выходит за её рамки, масштабируется вместе с панелью при изменении размера и закрывается при свёртывании. 3) Счётчик FPS показывает десятые доли и снимает лимит кадров (setfpscap 0) сразу при открытии окна бустера.\n" ..
+    "• 5.31: в ПОЛНОЭКРАННОМ режиме окно подскрипта больше НЕ перетаскивается (drag отключён); в обычном и увеличенном размере — тянется за шапку и подзаголовок, как раньше.\n" ..
     "• 5.30: ФИКСЫ ФИДБЕКА: кнопка «i» снова видна (пряталась за шестерёнкой ⚙); звуки Rush, Ambush и Screech больше НЕ глушатся бустером — это звуки-предупреждения об опасности (Seek и остальные звуки мира глушатся как раньше); перетаскивание окна работает и в полноэкранном режиме (теперь можно тянуть за шапку и подзаголовок); прокрутка полей функций и инфо гарантирована.\n" ..
     "• 5.29: ПО ФИДБЕКУ: вкладки Инфо/Функции поменяны местами, у вкладок убран фон (виден основной фон подскрипта), строка FPS Boost с тумблером и строка «Настройки бустера» убраны — теперь одна строка «🔥 FPS Бустер»: кнопка «Открыть» (окошко FPS), шестерёнка ⚙ (настройки) и «i». Радиус чистки — автоматический (кнопки 150/300/500 убраны). ГЛАВНЫЙ ФИКС: параметры бустера стояли ниже по коду, чем сканы — сканы видели nil и падали, поэтому свет не гасился; теперь конфиг объявлен до сканов и лампы/тени гасятся снова.\n" ..
     "• 5.28: DOORS-подскрипт СТАЛ КАК ХАБ: две колонки (слева вкладки «Функции»/«Инфо», справа функции), строки функций ПРОЗРАЧНЫЕ, тумблер у правого края, «i» открывает ОТДЕЛЬНОЕ окно описания. Добавлены НАСТРОЙКИ БУСТЕРА: радиус чистки 150/300/500 переехал туда из окна бустера, плюс параметры (лампы целиком, текстуры, материалы, мгновенная чистка новых комнат, атмосфера, чат/лист игроков, ники, аксессуары чужих персонажей, звуки). Окно FPS компактнее; буст ещё злее (аксессуары чужих, звуки, ShadowSoftness, порция чистки 120, пересборка кэша раз в 3 сек).\n" ..
@@ -4365,10 +4366,26 @@ local function doorsBoostDeepScan()
             elseif cn == "Sound" then
                 -- 5.28: глушим звуки мира (по параметру)
                 if doorsBoostCfg.soundOff then
-                    -- 5.30: Rush/Ambush/Screech — звуки-предупреждения об опасности, НЕ глушим
+                    -- 5.32: Rush/Ambush/Screech НЕ глушим — проверяем имя звука И всю цепочку родителей (модель сущности)
+                    local isWarn = false
                     local nmD = string.lower(tostring(obj.Name))
-                    local warnSnd = string.find(nmD, "rush", 1, true) or string.find(nmD, "ambush", 1, true) or string.find(nmD, "screech", 1, true)
-                    if not warnSnd then
+                    if string.find(nmD, "rush", 1, true) or string.find(nmD, "ambush", 1, true) or string.find(nmD, "screech", 1, true) then
+                        isWarn = true
+                    end
+                    if not isWarn then
+                        local pA = obj.Parent
+                        local hops = 0
+                        while pA and pA ~= workspace and hops < 6 do
+                            local pnm = string.lower(tostring(pA.Name))
+                            if string.find(pnm, "rush", 1, true) or string.find(pnm, "ambush", 1, true) or string.find(pnm, "screech", 1, true) then
+                                isWarn = true
+                                break
+                            end
+                            pA = pA.Parent
+                            hops = hops + 1
+                        end
+                    end
+                    if not isWarn then
                         local ok8, pl8 = pcall(function() return obj.IsPlaying end)
                         if ok8 and pl8 then
                             table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
@@ -4488,10 +4505,26 @@ local function doorsBoostMuteNew(obj)
     elseif cn == "Sound" then
         -- 5.28: звуки мира глушим сразу (по параметру)
         if doorsBoostCfg.soundOff then
-            -- 5.30: Rush/Ambush/Screech — звуки-предупреждения об опасности, НЕ глушим
+            -- 5.32: Rush/Ambush/Screech НЕ глушим — проверяем имя звука И всю цепочку родителей (модель сущности)
+            local isWarn = false
             local nmL = string.lower(tostring(obj.Name))
-            local warnSnd = string.find(nmL, "rush", 1, true) or string.find(nmL, "ambush", 1, true) or string.find(nmL, "screech", 1, true)
-            if not warnSnd then
+            if string.find(nmL, "rush", 1, true) or string.find(nmL, "ambush", 1, true) or string.find(nmL, "screech", 1, true) then
+                isWarn = true
+            end
+            if not isWarn then
+                local pA = obj.Parent
+                local hops = 0
+                while pA and pA ~= workspace and hops < 6 do
+                    local pnm = string.lower(tostring(pA.Name))
+                    if string.find(pnm, "rush", 1, true) or string.find(pnm, "ambush", 1, true) or string.find(pnm, "screech", 1, true) then
+                        isWarn = true
+                        break
+                    end
+                    pA = pA.Parent
+                    hops = hops + 1
+                end
+            end
+            if not isWarn then
                 local okP, plP = pcall(function() return obj.IsPlaying end)
                 if okP and plP then
                     table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
@@ -4513,7 +4546,10 @@ local function setDoorsFpsBoost(on)
     doorsBoostOn = on
     if on then
         doorsBoostBackup = {}
-        pcall(function() setfpscap(999) end)
+        local okCap = pcall(function() setfpscap(0) end) -- 5.32: 0 = СОВСЕМ без лимита кадров
+        if not okCap then
+            pcall(function() setfpscap(999) end)
+        end
         pcall(function() settings().Rendering.QualityLevel = 1 end)
         pcall(function()
             UserSettings():GetService("UserGameSettings").SavedQualityLevel = Enum.SavedQualitySetting.QualityLevel1
@@ -4977,6 +5013,11 @@ Developer: Vibe Code (Mistral AI)]]
             notify("Окно бустера уже открыто.", "Warn")
             return
         end
+        -- 5.32: снимаем лимит кадров сразу при открытии окна — счётчик показывает реальный максимум
+        local okCapW = pcall(function() setfpscap(0) end)
+        if not okCapW then
+            pcall(function() setfpscap(999) end)
+        end
         local win = Instance.new("Frame")
         win.Name = "DoorsBoosterWin"
         win.Size = UDim2.new(0, 200, 0, 148) -- 5.28: компактнее (радиус уехал в настройки)
@@ -5037,7 +5078,7 @@ Developer: Vibe Code (Mistral AI)]]
         fpsHint.TextSize = 10
         fpsHint.TextColor3 = DOORS_GOLD
         fpsHint.TextXAlignment = Enum.TextXAlignment.Left
-        fpsHint.Text = "НАСТОЯЩИЙ FPS · кадров/сек"
+        fpsHint.Text = "НАСТОЯЩИЙ FPS · лимит кадров снят"
         fpsHint.ZIndex = 911
         fpsHint.Parent = win
 
@@ -5078,8 +5119,8 @@ Developer: Vibe Code (Mistral AI)]]
             fpsFrames = fpsFrames + 1
             fpsAcc = fpsAcc + dt
             if fpsAcc >= 0.5 then
-                local fps = math.floor(fpsFrames / fpsAcc + 0.5)
-                fpsVal.Text = tostring(fps)
+                local fps = fpsFrames / fpsAcc -- 5.32: десятые доли — видно реальное значение, без округления до ровных чисел
+                fpsVal.Text = string.format("%.1f", fps)
                 fpsFrames = 0
                 fpsAcc = 0
             end
@@ -5132,14 +5173,16 @@ Developer: Vibe Code (Mistral AI)]]
         end
         local win = Instance.new("Frame")
         win.Name = "DoorsBoostSettings"
-        win.Size = UDim2.new(0, 320, 0, 430)
-        win.Position = UDim2.new(0.5, 90, 0.5, 40)
+        -- 5.32: окно живёт ВНУТРИ панели подскрипта — не выходит за рамки и масштабируется при resize
+        win.Size = UDim2.new(1, -24, 1, -90)
+        win.AnchorPoint = Vector2.new(0.5, 0.5)
+        win.Position = UDim2.new(0.5, 0, 0.5, 0)
         win.BackgroundColor3 = Color3.fromRGB(16, 11, 6)
         win.BackgroundTransparency = 0.04
         win.BorderSizePixel = 0
         win.Active = true
         win.ZIndex = 910
-        win.Parent = gui
+        win.Parent = panel
         local wic = Instance.new("UICorner"); wic.CornerRadius = UDim.new(0, 12); wic.Parent = win
         local wis = Instance.new("UIStroke"); wis.Color = DOORS_GOLD; wis.Thickness = 1.5; wis.Transparency = 0.3; wis.Parent = win
 
@@ -5294,30 +5337,7 @@ Developer: Vibe Code (Mistral AI)]]
             notify("Настройки бустера закрыты.", "Close")
         end)
 
-        -- перетаскивание окна пальцем
-        local sDragOn = false
-        local sDragStart, sStartPos
-        win.InputBegan:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-                sDragOn = true
-                sDragStart = input.Position
-                sStartPos = win.Position
-            end
-        end)
-        win.InputEnded:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-                sDragOn = false
-            end
-        end)
-        local sDragConn = UIS.InputChanged:Connect(function(input)
-            if sDragOn and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
-                local delta = input.Position - sDragStart
-                win.Position = UDim2.new(sStartPos.X.Scale, sStartPos.X.Offset + delta.X, sStartPos.Y.Scale, sStartPos.Y.Offset + delta.Y)
-            end
-        end)
-        win.Destroying:Connect(function()
-            pcall(function() sDragConn:Disconnect() end)
-        end)
+-- 5.32: окно внутри панели — двигается вместе с ней, отдельный drag не нужен
 
         doorsSetWin = win
         notify("Настройки бустера открыты.", "Good")
@@ -5519,6 +5539,10 @@ Developer: Vibe Code (Mistral AI)]]
             funcsScroll.Visible = false
             tabsCol.Visible = false -- 5.28: вкладки/инфо тоже прячем
             infoPanel.Visible = false -- 5.28
+            if doorsSetWin then -- 5.32: при свёртывании закрываем окно настроек
+                pcall(function() doorsSetWin:Destroy() end)
+                doorsSetWin = nil
+            end
         else
             local pw = panel:GetAttribute("DoorsPrevW")
             local ph = panel:GetAttribute("DoorsPrevH")
@@ -6107,7 +6131,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.31 BETA loaded.")
+    print("[HUB UI] ✅ 5.32 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
