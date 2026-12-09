@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.12 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.13 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.12 BETA",
+    Version = "5.13 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,9 +801,10 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.12: Окно DOORS: РАСШИРЕНО; кнопка РАЗМЕРА как в хабе (циклично меняет размер); затемнение фона УБРАНО — фото Отеля видно полностью; поля функций полностью НЕПРОЗРАЧНЫЕ (текст читается идеально); фото-фон теперь статичное (не меняется каждые 12 сек).\n" ..
-        "• 5.11: ПОДСКРИПТ DOORS: тап по плитке (внутри DOORS) открывает окно в стиле Отеля — фон = настоящие ФОТО Отеля из нашего GitHub, золотая тема, перетаскивание, X выключает.\n" ..
-        "• 5.10: Плитки фиксированного размера; кнопка игры = сама иконка; оранжевый только на заглушках; названия с переносом.\n" ..
+    llbl.Text = "• 5.13: Окно DOORS: ПОЧИНЕН фото-цикл — фото Отеля снова сменяются каждые 12 сек (каждое фото теперь свой файл — старый способ кэшировал одну картинку); добавлена кнопка СВЁРТЫВАНИЯ «—» как в хабе (окно складывается в узкую полоску, повторный тап разворачивает).\n" ..
+        "• 5.12: Окно расширено; кнопка размера «[ ]»; затемнение фона убрано; поля функций непрозрачные; фото статичное.\n" ..
+        "• 5.11: ПОДСКРИПТ DOORS: тап по плитке (внутри DOORS) открывает окно в стиле Отеля — фон = настоящие ФОТО Отеля из GitHub, золотая тема.\n" ..
+        "• 5.10: Плитки фиксированного размера; кнопка игры = сама иконка; оранжевый только на заглушках.\n" ..
         "• 5.9: Названия — как в полях ввода; обложка без искажений; обложки обновляются сами.\n" ..
         "• 5.8: Название под плитку; автоперевод отключён на названиях.\n" ..
         "• 5.7: Плитка DOORS — первая (левая), с настоящей обложкой.\n" ..
@@ -4215,22 +4216,35 @@ local function destroyDoorsPanel()
     end
 end
 
-local function applyDoorsBg(idx)
-    if not doorsBgImg then return end
-    local url = DOORS_BG_URLS[idx]
-    tSpawn(function()
-        local ok, content = pcall(function()
-            return game:HttpGet(url)
-        end)
-        if not ok or not content or not doorsBgImg then return end
-        pcall(function()
-            writefile("gluh_doors_bg.jpg", content)
-            local asset = getcustomasset("gluh_doors_bg.jpg")
-            if asset and doorsBgImg then
-                doorsBgImg.Image = asset
+-- 5.13: фикс фото-цикла — каждое фото пишется в СВОЙ файл и получает СВОЙ asset
+-- (раньше все фото писались в один файл, а getcustomasset кэширует по пути,
+-- поэтому картинка не менялась). Все три фото грузятся один раз.
+local doorsBgAssets = {}
+
+local function preloadDoorsBgs()
+    for i, url in ipairs(DOORS_BG_URLS) do
+        tSpawn(function()
+            local ok, content = pcall(function()
+                return game:HttpGet(url)
+            end)
+            if ok and content then
+                pcall(function()
+                    local path = "gluh_doors_bg" .. i .. ".jpg"
+                    writefile(path, content)
+                    local asset = getcustomasset(path)
+                    if asset then
+                        doorsBgAssets[i] = asset
+                    end
+                end)
             end
         end)
-    end)
+    end
+end
+
+local function setDoorsBg(idx)
+    if doorsBgImg and doorsBgAssets[idx] then
+        doorsBgImg.Image = doorsBgAssets[idx]
+    end
 end
 
 local function buildDoorsPanel(def)
@@ -4375,9 +4389,49 @@ local function buildDoorsPanel(def)
     cardBody.TextWrapped = true
     cardBody.TextYAlignment = Enum.TextYAlignment.Top
     cardBody.TextXAlignment = Enum.TextXAlignment.Left
-    cardBody.Text = "Здесь появятся функции подскрипта DOORS: настоящий FPS Boost (переедет сюда из общих функций) и другие.\n\nФон окна — настоящее фото Отеля (статичное). Окно можно перетаскивать пальцем и менять размер."
+    cardBody.Text = "Здесь появятся функции подскрипта DOORS: настоящий FPS Boost (переедет сюда из общих функций) и другие.\n\nФон окна — настоящее фото Отеля (статичное). Окно можно перетаскивать пальцем, менять размер и сворачивать."
     cardBody.ZIndex = 904
     cardBody.Parent = card
+
+    -- 5.13: кнопка СВЁРТЫВАНИЯ «—» как в хабе
+    local doorsMin = false
+    local minBtn = Instance.new("TextButton")
+    minBtn.Name = "DoorsMin"
+    minBtn.Size = UDim2.new(0, 32, 0, 32)
+    minBtn.Position = UDim2.new(1, -118, 0, 10)
+    minBtn.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
+    minBtn.BackgroundTransparency = 0.15
+    minBtn.BorderSizePixel = 0
+    minBtn.Font = Enum.Font.GothamBold
+    minBtn.TextSize = 16
+    minBtn.TextColor3 = DOORS_GOLD
+    minBtn.Text = "—"
+    minBtn.AutoButtonColor = false
+    minBtn.ZIndex = 903
+    minBtn.Parent = panel
+    local mbc = Instance.new("UICorner"); mbc.CornerRadius = UDim.new(0, 8); mbc.Parent = minBtn
+    minBtn.Activated:Connect(function()
+        doorsMin = not doorsMin
+        if doorsMin then
+            panel:SetAttribute("DoorsPrevW", panel.Size.X.Offset)
+            panel:SetAttribute("DoorsPrevH", panel.Size.Y.Offset)
+            panel.Size = UDim2.new(0, 300, 0, 56)
+            card.Visible = false
+            sub.Visible = false
+            sizeBtn.Visible = false
+        else
+            local pw = panel:GetAttribute("DoorsPrevW")
+            local ph = panel:GetAttribute("DoorsPrevH")
+            if pw and ph then
+                panel.Size = UDim2.new(0, pw, 0, ph)
+            else
+                panel.Size = UDim2.new(0, 520, 0, 420)
+            end
+            card.Visible = true
+            sub.Visible = true
+            sizeBtn.Visible = true
+        end
+    end)
 
     -- перетаскивание пальцем за верхнюю часть окна
     local dragOn = false
@@ -4401,8 +4455,21 @@ local function buildDoorsPanel(def)
         end
     end)
 
-    -- 5.12: фото-фон статичное (без смены каждые 12 секунд)
-    applyDoorsBg(1)
+    -- 5.13: фото-цикл — смена каждые 12 секунд (каждое фото = свой файл)
+    preloadDoorsBgs()
+    local bi = 1
+    tSpawn(function()
+        while doorsPanel do
+            setDoorsBg(bi)
+            bi = bi + 1
+            if bi > #DOORS_BG_URLS then bi = 1 end
+            local waited = 0
+            while doorsPanel and waited < 12 do
+                tWait(0.5)
+                waited = waited + 0.5
+            end
+        end
+    end)
 end
 
 --=== РЕЕСТР ИГРОВЫХ СКРИПТОВ ==========================================
@@ -4891,4 +4958,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.12 BETA loaded.")
+print("[HUB UI] ✅ 5.13 BETA loaded.")
