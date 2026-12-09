@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.21 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.22 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.21 BETA",
+    Version = "5.22 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.21: Кулинг дальних комнат стал в разы ЛЕГЧЕ (позиции кэшируются, пересборка раз в 5 сек, проверка раз в 1 сек) — убраны возможные подвисания хаба при включённом бусте. Ошибка в логе DOORS (PlayerHandlerLobby) — сбой самого DOORS, не хаба.\n" ..
+    llbl.Text = "• 5.22: ДИАГНОСТИКА ЗАПУСКА: если хаб не открывается — точный текст ошибки показывается уведомлением, печатается в консоль и КОПИРУЕТСЯ в буфер обмена (пришли его разработчику). Шаги загрузчика защищены от падений.\n" ..
+        "• 5.21: Кулинг дальних комнат стал в разы ЛЕГЧЕ (позиции кэшируются, пересборка раз в 5 сек, проверка раз в 1 сек) — убраны возможные подвисания хаба при включённом бусте. Ошибка в логе DOORS (PlayerHandlerLobby) — сбой самого DOORS, не хаба.\n" ..
         "• 5.20: БЕСКОНЕЧНАЯ СИЛА буста: далёкие комнаты (дальше 300 ступней) больше НЕ РИСУЮТСЯ вообще (автоматически возвращаются при подходе), тени всех деталей отключены, надписи игроков скрыты, чат/список игроков/эмоции выключены, сетевая интерполяция отключена. Всё возвращается при выключении.\n" ..
         "• 5.19: FPS Boost в DOORS СТАЛ МАКСИМАЛЬНЫМ: дополнительно гасятся ВСЕ текстуры и наклейки, текстуры мешей срезаются, материалы всех деталей переводятся на дешёвый гладкий пластик, отражения и тени деталей отключаются, качество в настройках игры зажимается на минимум. Всё возвращается при выключении.\n" ..
         "• 5.18: FPS BOOST В DOORS: в окне появилась плитка НАСТОЯЩЕГО FPS (живой счётчик) и тумблер буста — гасятся тени, туман, пост-эффекты, частицы и декорации, снимается лимит кадров, новые эффекты глушатся автоматически; выключение возвращает всё обратно.\n" ..
@@ -5214,21 +5215,36 @@ local boot = function()
     tSpawn(function()
         local totalSteps = #steps
         for i, step in ipairs(steps) do
-            L.status.Text = step.text
-            local targetPercent = i / totalSteps
-            if CONFIG.Animations then
-                TweenService:Create(L.prog, TweenInfo.new(step.time, Enum.EasingStyle.Linear, Enum.EasingDirection.Out), {Value = targetPercent}):Play()
-            else
-                L.prog.Value = targetPercent
-            end
+            -- 5.22: шаг под защитой — ошибка шага не убивает загрузку
+            pcall(function()
+                L.status.Text = step.text
+                local targetPercent = i / totalSteps
+                if CONFIG.Animations then
+                    TweenService:Create(L.prog, TweenInfo.new(step.time, Enum.EasingStyle.Linear, Enum.EasingDirection.Out), {Value = targetPercent}):Play()
+                else
+                    L.prog.Value = targetPercent
+                end
+            end)
             tWait(step.time)
         end
         tWait(0.5)
 
         local function openHub()
-            L.card:Destroy()
-            showHub()
-            notify("✦ Universal Hub загружен")
+            -- 5.22: если открытие падает — сообщаем ТОЧНУЮ ошибку
+            local okOpen, errOpen = pcall(function()
+                L.card:Destroy()
+                showHub()
+                notify("✦ Universal Hub загружен")
+            end)
+            if not okOpen then
+                print("[HUB UI] ❌ ОШИБКА ОТКРЫТИЯ: " .. tostring(errOpen))
+                pcall(function()
+                    notify("Ошибка открытия: " .. tostring(errOpen), "Close")
+                end)
+                pcall(function()
+                    setclipboard("[GLUH 5.22 open] " .. tostring(errOpen))
+                end)
+            end
         end
 
         if CONFIG.Animations then
@@ -5272,5 +5288,16 @@ tSpawn(function()
     end
 end)
 
-boot()
-print("[HUB UI] ✅ 5.21 BETA loaded.")
+-- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
+local bootOk, bootErr = pcall(boot)
+if bootOk then
+    print("[HUB UI] ✅ 5.22 BETA loaded.")
+else
+    print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
+    pcall(function()
+        notify("Ошибка запуска: " .. tostring(bootErr), "Close")
+    end)
+    pcall(function()
+        setclipboard("[GLUH 5.22 boot] " .. tostring(bootErr))
+    end)
+end
