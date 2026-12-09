@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.26 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.27 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.26 BETA",
+    Version = "5.27 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.26: Кнопка функции в карточке DOORS теперь называется «Включить» и стоит под «i» (справа). Нажатие открывает второе окно с бустером.\n" ..
+    llbl.Text = "• 5.27: БУСТ СТАЛ СЕРЬЁЗНЫМ: лампы гасятся ЦЕЛИКОМ, новые комнаты чистятся МГНОВЕННО в момент загрузки (просадки при открытии дверей уходят; сами комнаты создаёт сервер — заранее их получить нельзя), погашены атмосфера и облака; в окне бустера кнопки радиуса чистки 150/300/500.\n" ..
+        "• 5.26: Кнопка функции в карточке DOORS теперь называется «Включить» и стоит под «i» (справа). Нажатие открывает второе окно с бустером.\n" ..
         "• 5.25: ДОРС-окно стало МЕНЮ ФУНКЦИЙ: карточки «название + i + кнопка» как в основном хабе. Кнопка FPS Boost открывает ОТДЕЛЬНОЕ окно-бустер (перетаскивается) с живым счётчиком FPS и тумблером буста; счётчик переехал из панели.\n" ..
         "• 5.24: ИСПРАВЛЕНО: плитка DOORS теперь работает во ВСЕХ местах игры — лобби, Отель, Шахты и будущие этажи (проверка переведена на GameId вселенной DOORS — 2440500124, а не только PlaceId лобби).\n" ..
         "• 5.23: ГЛАВНЫЙ ФИКС: найдена причина «хаб не запускается» — это лимит Luau: 200 регистров на весь скрипт (у нас было 243 переменных). Секции «Игры/DOORS» и resize вынесены в do..end, состояния функций собраны в таблицы — теперь ~175 из 200, запас на будущие функции.\n" ..
@@ -4229,6 +4230,8 @@ local doorsDef = nil
 local doorsDragConn = nil
 local doorsFpsConn = nil
 local doorsBoostWin = nil -- 5.25: отдельное GUI-окно бустера
+local doorsBoostLiveConn = nil -- 5.27: мгновенная обработка новых объектов
+local doorsBoostLiveQueue = {} -- 5.27: очередь новых объектов
 local doorsBoostOn = false
 local doorsBoostBackup = {}
 local doorsBoostWatchRun = false
@@ -4265,6 +4268,12 @@ local function doorsBoostScan()
                 if ok and val then
                     table.insert(doorsBoostBackup, { o = obj, p = "Shadows", v = true })
                     pcall(function() obj.Shadows = false end)
+                end
+                -- 5.27: лампы гасим ЦЕЛИКОМ (главный пожиратель FPS в DOORS)
+                local okE, valE = pcall(function() return obj.Enabled end)
+                if okE and valE then
+                    table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
+                    pcall(function() obj.Enabled = false end)
                 end
             end
         end
@@ -4378,6 +4387,53 @@ local function doorsBoostCullTick()
     end)
 end
 
+-- 5.27: мгновенное глушение НОВОГО объекта
+local function doorsBoostMuteNew(obj)
+    local cn = obj.ClassName
+    if cn == "Decal" or cn == "Texture" then
+        local ok, val = pcall(function() return obj.Transparency end)
+        if ok and val == 0 then
+            table.insert(doorsBoostBackup, { o = obj, p = "Transparency", v = 0 })
+            pcall(function() obj.Transparency = 1 end)
+        end
+    elseif cn == "ParticleEmitter" or cn == "Fire" or cn == "Smoke" or cn == "Sparkles"
+        or cn == "Beam" or cn == "Trail" then
+        local ok, val = pcall(function() return obj.Enabled end)
+        if ok and val then
+            table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
+            pcall(function() obj.Enabled = false end)
+        end
+    elseif cn == "PointLight" or cn == "SpotLight" or cn == "SurfaceLight" then
+        local ok, val = pcall(function() return obj.Shadows end)
+        if ok and val then
+            table.insert(doorsBoostBackup, { o = obj, p = "Shadows", v = true })
+            pcall(function() obj.Shadows = false end)
+        end
+        local okE, valE = pcall(function() return obj.Enabled end)
+        if okE and valE then
+            table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
+            pcall(function() obj.Enabled = false end)
+        end
+    elseif cn == "MeshPart" then
+        local okT, valT = pcall(function() return obj.TextureID end)
+        if okT and valT ~= "" then
+            table.insert(doorsBoostBackup, { o = obj, p = "TextureID", v = valT })
+            pcall(function() obj.TextureID = "" end)
+        end
+        local okS, valS = pcall(function() return obj.CastShadow end)
+        if okS and valS then
+            table.insert(doorsBoostBackup, { o = obj, p = "CastShadow", v = true })
+            pcall(function() obj.CastShadow = false end)
+        end
+    elseif obj:IsA("BasePart") then
+        local okS, valS = pcall(function() return obj.CastShadow end)
+        if okS and valS then
+            table.insert(doorsBoostBackup, { o = obj, p = "CastShadow", v = true })
+            pcall(function() obj.CastShadow = false end)
+        end
+    end
+end
+
 local function setDoorsFpsBoost(on)
     if on == doorsBoostOn then return end
     doorsBoostOn = on
@@ -4421,8 +4477,40 @@ local function setDoorsFpsBoost(on)
         end)
         boostBackupSet(workspace, "InterpolationThrottling")
         pcall(function() workspace.InterpolationThrottling = Enum.InterpolationThrottlingMode.Disabled end)
+        -- 5.27: атмосфера и облака
+        pcall(function()
+            local atm = Lighting:FindFirstChildOfClass("Atmosphere")
+            if atm then
+                boostBackupSet(atm, "Density")
+                atm.Density = 0
+            end
+        end)
+        pcall(function()
+            local clouds = workspace:FindFirstChildOfClass("Clouds")
+            if clouds then
+                boostBackupSet(clouds, "Enabled")
+                clouds.Enabled = false
+            end
+        end)
+        -- 5.27: мгновенная чистка новых комнат
+        doorsBoostLiveQueue = {}
+        doorsBoostLiveConn = workspace.DescendantAdded:Connect(function(obj)
+            table.insert(doorsBoostLiveQueue, obj)
+        end)
         doorsBoostWatchRun = true
         doorsBoostCullRun = true
+        tSpawn(function() -- 5.27: порции по 80 объектов за кадр
+            while doorsBoostOn do
+                RunService.Heartbeat:Wait()
+                local limit = math.min(#doorsBoostLiveQueue, 80)
+                for _ = 1, limit do
+                    local obj = table.remove(doorsBoostLiveQueue, 1)
+                    if obj and obj.Parent then
+                        pcall(doorsBoostMuteNew, obj)
+                    end
+                end
+            end
+        end)
         tSpawn(function()
             while doorsBoostCullRun do
                 -- 5.21: пересборка кэша раз в 5 сек (лёгкий режим)
@@ -4446,10 +4534,15 @@ local function setDoorsFpsBoost(on)
                 end
             end
         end)
-        notify("DOORS FPS Boost ВКЛ: тени, туман, эффекты и частицы погашены.", "Good")
+        notify("DOORS FPS Boost ВКЛ: лампы, тени, туман и эффекты погашены; новые комнаты чистятся мгновенно.", "Good")
     else
         doorsBoostWatchRun = false
         doorsBoostCullRun = false
+        if doorsBoostLiveConn then -- 5.27
+            pcall(function() doorsBoostLiveConn:Disconnect() end)
+            doorsBoostLiveConn = nil
+        end
+        doorsBoostLiveQueue = {}
         for obj, _ in pairs(doorsBoostCullTouched) do
             pcall(function() obj.LocalTransparencyModifier = 0 end)
         end
@@ -4591,7 +4684,7 @@ local function buildDoorsPanel(def)
         end
         local win = Instance.new("Frame")
         win.Name = "DoorsBoosterWin"
-        win.Size = UDim2.new(0, 224, 0, 172)
+        win.Size = UDim2.new(0, 224, 0, 206) -- 5.27: выше под кнопки радиуса
         win.Position = UDim2.new(0.5, 70, 0.5, 60)
         win.BackgroundColor3 = Color3.fromRGB(16, 11, 6)
         win.BackgroundTransparency = 0.05
@@ -4667,6 +4760,60 @@ local function buildDoorsPanel(def)
         boostBtn.ZIndex = 911
         boostBtn.Parent = win
         local wbc = Instance.new("UICorner"); wbc.CornerRadius = UDim.new(0, 7); wbc.Parent = boostBtn
+
+        -- 5.27: радиус чистки дальних комнат
+        local radLbl = Instance.new("TextLabel")
+        radLbl.Size = UDim2.new(1, -20, 0, 12)
+        radLbl.Position = UDim2.new(0, 10, 0, 92)
+        radLbl.BackgroundTransparency = 1
+        radLbl.Font = Enum.Font.Gotham
+        radLbl.TextSize = 10
+        radLbl.TextColor3 = COLORS.TextDim
+        radLbl.TextXAlignment = Enum.TextXAlignment.Left
+        radLbl.Text = "РАДИУС ЧИСТКИ ДАЛЬНИХ КОМНАТ (ступени)"
+        radLbl.ZIndex = 911
+        radLbl.Parent = win
+
+        local radBtns = {}
+        local function setRad(r)
+            doorsBoostCullR = r
+            for rr, bb2 in pairs(radBtns) do
+                pcall(function()
+                    if rr == r then
+                        bb2.BackgroundColor3 = COLORS.Good
+                        bb2.TextColor3 = Color3.fromRGB(10, 30, 20)
+                    else
+                        bb2.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
+                        bb2.TextColor3 = DOORS_GOLD
+                    end
+                end)
+            end
+            if doorsBoostOn then
+                tSpawn(doorsBoostCullRebuild)
+            end
+        end
+        local rads = { 150, 300, 500 }
+        for idx = 1, #rads do
+            local rb = Instance.new("TextButton")
+            rb.Size = UDim2.new(0, 60, 0, 24)
+            rb.Position = UDim2.new(0, 10 + (idx - 1) * 70, 0, 108)
+            rb.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
+            rb.BorderSizePixel = 0
+            rb.Font = Enum.Font.GothamBold
+            rb.TextSize = 11
+            rb.TextColor3 = DOORS_GOLD
+            rb.Text = tostring(rads[idx])
+            rb.AutoButtonColor = false
+            rb.ZIndex = 911
+            rb.Parent = win
+            local rbc = Instance.new("UICorner"); rbc.CornerRadius = UDim.new(0, 6); rbc.Parent = rb
+            radBtns[rads[idx]] = rb
+            rb.Activated:Connect(function()
+                setRad(rads[idx])
+                notify("Радиус чистки: " .. tostring(rads[idx]) .. " ступеней.", "Good")
+            end)
+        end
+        setRad(doorsBoostCullR or 300)
 
         local function syncBtn()
             if doorsBoostOn then
@@ -5479,7 +5626,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.26 BETA loaded.")
+    print("[HUB UI] ✅ 5.27 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
