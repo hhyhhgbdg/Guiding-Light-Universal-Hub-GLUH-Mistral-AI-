@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.7 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.8 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.7 BETA",
+    Version = "5.8 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.7: Плитка DOORS — теперь ПЕРВАЯ (левая), на ней настоящая ОБЛОЖКА игры (иконка плейса) и НАЗВАНИЕ внизу; у запущенного скрипта на плитке метка «● ВКЛ».\n" ..
+    llbl.Text = "• 5.8: Плитки «Игры»: НАЗВАНИЕ игры перенесено ПОД плитку (не на обложке); автоперевод Roblox отключён на названиях — теперь всегда настоящее название («Super Power Tycoon», а не перевод).\n" ..
+        "• 5.7: Плитка DOORS — теперь ПЕРВАЯ (левая), на ней настоящая ОБЛОЖКА игры (иконка плейса) и НАЗВАНИЕ внизу; у запущенного скрипта на плитке метка «● ВКЛ».\n" ..
         "• 5.6: Плитка DOORS привязана к конкретному плейсу LSPLASH (PlaceId 6516141723) — когда скрипт DOORS будет готов, он запустится только внутри этой игры.\n" ..
         "• 5.5: Вкладка «Игры»: добавлена ТРЕТЬЯ плитка (слот под будущую игру), высота плиток увеличена.\n" ..
         "• 5.4: Плитки «Игры»: ровно 3 в ряд и прижаты к левому краю, полностью НЕПРОЗРАЧНЫЕ; запущенный скрипт подсвечивается зелёной обводкой.\n" ..
@@ -4068,21 +4069,29 @@ gamesGrid.LayoutOrder = 1
 gamesGrid.Parent = tabGames
 
 local ggl = Instance.new("UIGridLayout")
-ggl.CellSize = UDim2.new(1/3, -4, 0, 116)
+ggl.CellSize = UDim2.new(1/3, -4, 0, 142)
 ggl.CellPadding = UDim2.new(0, 4, 0, 8)
 ggl.HorizontalAlignment = Enum.HorizontalAlignment.Left
 ggl.SortOrder = Enum.SortOrder.LayoutOrder
 ggl.Parent = gamesGrid
 
 local function makeGameTile(order, def)
+    -- 5.8: контейнер — плитка сверху, название ПОД плиткой (не на обложке)
+    local tile = Instance.new("Frame")
+    tile.Name = "GameTile"
+    tile.LayoutOrder = order
+    tile.BackgroundTransparency = 1
+    tile.Parent = gamesGrid
+
     local btn = Instance.new("TextButton")
-    btn.LayoutOrder = order
+    btn.Name = "GameBtn"
+    btn.Size = UDim2.new(1, 0, 0, 116)
     btn.BackgroundColor3 = GAME_BTN_COLOR
     btn.BackgroundTransparency = 0
     btn.BorderSizePixel = 0
     btn.Text = ""
     btn.AutoButtonColor = false
-    btn.Parent = gamesGrid
+    btn.Parent = tile
     local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 10); bc.Parent = btn
     local bs = Instance.new("UIStroke")
     bs.Thickness = 1
@@ -4101,29 +4110,20 @@ local function makeGameTile(order, def)
     icon.Parent = btn
     local ic = Instance.new("UICorner"); ic.CornerRadius = UDim.new(0, 10); ic.Parent = icon
 
-    -- 5.7: название игры внизу плитки (тёмная полупрозрачная подложка)
-    local nameWrap = Instance.new("Frame")
-    nameWrap.Name = "NameWrap"
-    nameWrap.Size = UDim2.new(1, 0, 0, 30)
-    nameWrap.Position = UDim2.new(0, 0, 1, -30)
-    nameWrap.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
-    nameWrap.BackgroundTransparency = 0.35
-    nameWrap.BorderSizePixel = 0
-    nameWrap.Parent = btn
-    local nw = Instance.new("UICorner"); nw.CornerRadius = UDim.new(0, 10); nw.Parent = nameWrap
-
+    -- 5.8: название игры ПОД плиткой; AutoLocalize=false — Roblox НЕ переводит его
     local nameLbl = Instance.new("TextLabel")
     nameLbl.Name = "GameName"
-    nameLbl.Size = UDim2.new(1, -8, 1, 0)
-    nameLbl.Position = UDim2.new(0, 4, 0, 0)
+    nameLbl.Size = UDim2.new(1, 0, 0, 22)
+    nameLbl.Position = UDim2.new(0, 0, 0, 120)
     nameLbl.BackgroundTransparency = 1
+    nameLbl.AutoLocalize = false
     nameLbl.Font = Enum.Font.GothamBold
     nameLbl.TextSize = 13
     nameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
     nameLbl.TextScaled = false
     nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
     nameLbl.TextWrapped = true
-    nameLbl.Parent = nameWrap
+    nameLbl.Parent = tile
 
     gameCards[def] = { btn = btn, stroke = bs, label = nameLbl }
     setGameCardUI(def)
@@ -4620,4 +4620,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.7 BETA loaded.")
+print("[HUB UI] ✅ 5.8 BETA loaded.")
