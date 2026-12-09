@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.18 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.19 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.18 BETA",
+    Version = "5.19 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.18: FPS BOOST В DOORS: в окне появилась плитка НАСТОЯЩЕГО FPS (живой счётчик) и тумблер буста — гасятся тени, туман, пост-эффекты, частицы и декорации, снимается лимит кадров, новые эффекты глушатся автоматически; выключение возвращает всё обратно.\n" ..
+    llbl.Text = "• 5.19: FPS Boost в DOORS СТАЛ МАКСИМАЛЬНЫМ: дополнительно гасятся ВСЕ текстуры и наклейки, текстуры мешей срезаются, материалы всех деталей переводятся на дешёвый гладкий пластик, отражения и тени деталей отключаются, качество в настройках игры зажимается на минимум. Всё возвращается при выключении.\n" ..
+        "• 5.18: FPS BOOST В DOORS: в окне появилась плитка НАСТОЯЩЕГО FPS (живой счётчик) и тумблер буста — гасятся тени, туман, пост-эффекты, частицы и декорации, снимается лимит кадров, новые эффекты глушатся автоматически; выключение возвращает всё обратно.\n" ..
         "• 5.17: Порядок масштабирования окна DOORS: нормальный → больше → во весь экран → снова нормальный (лишняя ступень 440×360 убрана).\n" ..
         "• 5.16: Окно DOORS: фото Отеля грузятся СРАЗУ — предзагрузка идёт сразу при запуске хаба, а не при открытии окна; кнопка размера «[ ]» получила 4-й режим — ВО ВЕСЬ ЭКРАН (как у хаба).\n" ..
         "• 5.15: ИСПРАВЛЕН ЗАПУСК хаба: в 5.14 в тексте списка изменений была синтаксическая ошибка (не закрытая строка) — из-неё скрипт вообще не запускался. Все правки 5.14 на месте.\n" ..
@@ -4243,6 +4244,51 @@ local function doorsBoostScan()
     end
 end
 
+-- 5.19: МАКСИМАЛЬНЫЙ уровень — текстуры, материалы, отражения, тени деталей
+local function doorsBoostDeepScan()
+    tSpawn(function()
+        local objs = workspace:GetDescendants()
+        for i, obj in ipairs(objs) do
+            if not doorsBoostOn then return end
+            local cn = obj.ClassName
+            if cn == "Decal" or cn == "Texture" then
+                local ok, val = pcall(function() return obj.Transparency end)
+                if ok and val < 1 then
+                    table.insert(doorsBoostBackup, { o = obj, p = "Transparency", v = val })
+                    pcall(function() obj.Transparency = 1 end)
+                end
+            elseif cn == "MeshPart" then
+                local ok, val = pcall(function() return obj.TextureID end)
+                if ok and val ~= "" then
+                    table.insert(doorsBoostBackup, { o = obj, p = "TextureID", v = val })
+                    pcall(function() obj.TextureID = "" end)
+                end
+                local ok2, cs = pcall(function() return obj.CastShadow end)
+                if ok2 and cs then
+                    table.insert(doorsBoostBackup, { o = obj, p = "CastShadow", v = true })
+                    pcall(function() obj.CastShadow = false end)
+                end
+            elseif cn == "Part" or cn == "WedgePart" or cn == "TrussPart"
+                or cn == "CornerWedgePart" or cn == "UnionOperation"
+                or cn == "Seat" or cn == "VehicleSeat" then
+                local ok, mat = pcall(function() return obj.Material end)
+                if ok and mat ~= Enum.Material.SmoothPlastic then
+                    table.insert(doorsBoostBackup, { o = obj, p = "Material", v = mat })
+                    pcall(function() obj.Material = Enum.Material.SmoothPlastic end)
+                end
+                local ok3, refl = pcall(function() return obj.Reflectance end)
+                if ok3 and refl and refl > 0 then
+                    table.insert(doorsBoostBackup, { o = obj, p = "Reflectance", v = refl })
+                    pcall(function() obj.Reflectance = 0 end)
+                end
+            end
+            if i % 200 == 0 then
+                tWait(0.03)
+            end
+        end
+    end)
+end
+
 local function setDoorsFpsBoost(on)
     if on == doorsBoostOn then return end
     doorsBoostOn = on
@@ -4250,6 +4296,9 @@ local function setDoorsFpsBoost(on)
         doorsBoostBackup = {}
         pcall(function() setfpscap(999) end)
         pcall(function() settings().Rendering.QualityLevel = 1 end)
+        pcall(function()
+            UserSettings():GetService("UserGameSettings").SavedQualityLevel = Enum.SavedQualitySetting.QualityLevel1
+        end)
         boostBackupSet(Lighting, "GlobalShadows")
         pcall(function() Lighting.GlobalShadows = false end)
         boostBackupSet(Lighting, "FogEnd")
@@ -4270,12 +4319,14 @@ local function setDoorsFpsBoost(on)
             pcall(function() terrain.WaterRefraction = false end)
         end
         doorsBoostScan()
+        doorsBoostDeepScan()
         doorsBoostWatchRun = true
         tSpawn(function()
             while doorsBoostWatchRun do
                 tWait(2)
                 if doorsBoostWatchRun and doorsBoostOn then
                     doorsBoostScan()
+                    doorsBoostDeepScan()
                 end
             end
         end)
@@ -5116,4 +5167,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.18 BETA loaded.")
+print("[HUB UI] ✅ 5.19 BETA loaded.")
