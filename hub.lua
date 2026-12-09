@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.27 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.28 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.27 BETA",
+    Version = "5.28 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.27: БУСТ СТАЛ СЕРЬЁЗНЫМ: лампы гасятся ЦЕЛИКОМ, новые комнаты чистятся МГНОВЕННО в момент загрузки (просадки при открытии дверей уходят; сами комнаты создаёт сервер — заранее их получить нельзя), погашены атмосфера и облака; в окне бустера кнопки радиуса чистки 150/300/500.\n" ..
+    llbl.Text = "• 5.28: DOORS-подскрипт СТАЛ КАК ХАБ: две колонки (слева вкладки «Функции»/«Инфо», справа функции), строки функций ПРОЗРАЧНЫЕ, тумблер у правого края, «i» открывает ОТДЕЛЬНОЕ окно описания. Добавлены НАСТРОЙКИ БУСТЕРА: радиус чистки 150/300/500 переехал туда из окна бустера, плюс параметры (лампы целиком, текстуры, материалы, мгновенная чистка новых комнат, атмосфера, чат/лист игроков, ники, аксессуары чужих персонажей, звуки). Окно FPS компактнее; буст ещё злее (аксессуары чужих, звуки, ShadowSoftness, порция чистки 120, пересборка кэша раз в 3 сек).\n" ..
+        "• 5.27: БУСТ СТАЛ СЕРЬЁЗНЫМ: лампы гасятся ЦЕЛИКОМ, новые комнаты чистятся МГНОВЕННО в момент загрузки (просадки при открытии дверей уходят; сами комнаты создаёт сервер — заранее их получить нельзя), погашены атмосфера и облака; в окне бустера кнопки радиуса чистки 150/300/500.\n" ..
         "• 5.26: Кнопка функции в карточке DOORS теперь называется «Включить» и стоит под «i» (справа). Нажатие открывает второе окно с бустером.\n" ..
         "• 5.25: ДОРС-окно стало МЕНЮ ФУНКЦИЙ: карточки «название + i + кнопка» как в основном хабе. Кнопка FPS Boost открывает ОТДЕЛЬНОЕ окно-бустер (перетаскивается) с живым счётчиком FPS и тумблером буста; счётчик переехал из панели.\n" ..
         "• 5.24: ИСПРАВЛЕНО: плитка DOORS теперь работает во ВСЕХ местах игры — лобби, Отель, Шахты и будущие этажи (проверка переведена на GameId вселенной DOORS — 2440500124, а не только PlaceId лобби).\n" ..
@@ -4230,6 +4231,8 @@ local doorsDef = nil
 local doorsDragConn = nil
 local doorsFpsConn = nil
 local doorsBoostWin = nil -- 5.25: отдельное GUI-окно бустера
+local doorsSetWin = nil -- 5.28: отдельное окно настроек бустера
+local doorsHelpWin = nil -- 5.28: отдельное окно «i» (описание функции)
 local doorsBoostLiveConn = nil -- 5.27: мгновенная обработка новых объектов
 local doorsBoostLiveQueue = {} -- 5.27: очередь новых объектов
 local doorsBoostOn = false
@@ -4271,7 +4274,7 @@ local function doorsBoostScan()
                 end
                 -- 5.27: лампы гасим ЦЕЛИКОМ (главный пожиратель FPS в DOORS)
                 local okE, valE = pcall(function() return obj.Enabled end)
-                if okE and valE then
+                if doorsBoostCfg.lampOff and okE and valE then -- 5.28: параметр
                     table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
                     pcall(function() obj.Enabled = false end)
                 end
@@ -4289,13 +4292,13 @@ local function doorsBoostDeepScan()
             local cn = obj.ClassName
             if cn == "Decal" or cn == "Texture" then
                 local ok, val = pcall(function() return obj.Transparency end)
-                if ok and val < 1 then
+                if doorsBoostCfg.texOff and ok and val < 1 then -- 5.28: параметр
                     table.insert(doorsBoostBackup, { o = obj, p = "Transparency", v = val })
                     pcall(function() obj.Transparency = 1 end)
                 end
             elseif cn == "MeshPart" then
                 local ok, val = pcall(function() return obj.TextureID end)
-                if ok and val ~= "" then
+                if doorsBoostCfg.texOff and ok and val ~= "" then -- 5.28: параметр
                     table.insert(doorsBoostBackup, { o = obj, p = "TextureID", v = val })
                     pcall(function() obj.TextureID = "" end)
                 end
@@ -4308,12 +4311,12 @@ local function doorsBoostDeepScan()
                 or cn == "CornerWedgePart" or cn == "UnionOperation"
                 or cn == "Seat" or cn == "VehicleSeat" then
                 local ok, mat = pcall(function() return obj.Material end)
-                if ok and mat ~= Enum.Material.SmoothPlastic then
+                if doorsBoostCfg.matOff and ok and mat ~= Enum.Material.SmoothPlastic then -- 5.28: параметр
                     table.insert(doorsBoostBackup, { o = obj, p = "Material", v = mat })
                     pcall(function() obj.Material = Enum.Material.SmoothPlastic end)
                 end
                 local ok3, refl = pcall(function() return obj.Reflectance end)
-                if ok3 and refl and refl > 0 then
+                if doorsBoostCfg.matOff and ok3 and refl and refl > 0 then -- 5.28: параметр
                     table.insert(doorsBoostBackup, { o = obj, p = "Reflectance", v = refl })
                     pcall(function() obj.Reflectance = 0 end)
                 end
@@ -4324,9 +4327,31 @@ local function doorsBoostDeepScan()
                 end
             elseif cn == "Humanoid" then
                 local ok5, dd = pcall(function() return obj.DisplayDistanceType end)
-                if ok5 and dd ~= Enum.HumanoidDisplayDistanceType.None then
+                if doorsBoostCfg.namesOff and ok5 and dd ~= Enum.HumanoidDisplayDistanceType.None then -- 5.28: параметр
                     table.insert(doorsBoostBackup, { o = obj, p = "DisplayDistanceType", v = dd })
                     pcall(function() obj.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None end)
+                end
+            elseif cn == "Accessory" then
+                -- 5.28: прячем аксессуары ЧУЖИХ персонажей (свой не трогаем)
+                local h = obj:FindFirstChild("Handle")
+                if doorsBoostCfg.charSimplify and h then
+                    local myCh = Players.LocalPlayer and Players.LocalPlayer.Character
+                    if not myCh or not h:IsDescendantOf(myCh) then
+                        local ok7, tr7 = pcall(function() return h.Transparency end)
+                        if ok7 and tr7 < 1 then
+                            table.insert(doorsBoostBackup, { o = h, p = "Transparency", v = tr7 })
+                            pcall(function() h.Transparency = 1 end)
+                        end
+                    end
+                end
+            elseif cn == "Sound" then
+                -- 5.28: глушим звуки мира (по параметру)
+                if doorsBoostCfg.soundOff then
+                    local ok8, pl8 = pcall(function() return obj.IsPlaying end)
+                    if ok8 and pl8 then
+                        table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
+                        pcall(function() obj:Stop() end)
+                    end
                 end
             elseif obj:IsA("BasePart") then
                 local ok6, cs3 = pcall(function() return obj.CastShadow end)
@@ -4343,7 +4368,19 @@ local function doorsBoostDeepScan()
 end
 
 -- 5.20: БЕСКОНЕЧНАЯ СИЛА — кулинг по дистанции: далёкие детали не рисуются вообще
-local doorsBoostCullR = 300
+-- 5.28: параметры бустера (управляются из окна «Настройки бустера» в DOORS)
+local doorsBoostCfg = {
+    cullR = 300,         -- радиус чистки дальних комнат (ступени)
+    lampOff = true,      -- гасить лампы целиком
+    texOff = true,       -- чистить текстуры и декали
+    matOff = true,       -- упрощать материалы
+    liveClean = true,    -- мгновенная чистка новых комнат
+    atmOff = true,       -- атмосфера и облака
+    coreguiOff = true,   -- отключать чат/лист игроков/эмоции
+    namesOff = true,     -- прятать ники игроков
+    charSimplify = true, -- прятать аксессуары чужих персонажей
+    soundOff = false,    -- глушить звуки мира
+}
 local function doorsBoostCullRebuild()
     local list = {}
     for _, obj in ipairs(workspace:GetDescendants()) do
@@ -4371,7 +4408,7 @@ local function doorsBoostCullTick()
             -- 5.21: позиция из кэша — не читаем свойство на каждом тике
             local d = (it.pos - cp).Magnitude
             local touched = doorsBoostCullTouched[it.o]
-            if d > doorsBoostCullR and not touched then
+            if d > doorsBoostCfg.cullR and not touched then
                 if not myChar or not it.o:IsDescendantOf(myChar) then
                     local cur = it.o.LocalTransparencyModifier
                     if cur == 0 then
@@ -4379,7 +4416,7 @@ local function doorsBoostCullTick()
                         doorsBoostCullTouched[it.o] = true
                     end
                 end
-            elseif d < doorsBoostCullR - 40 and touched then
+            elseif d < doorsBoostCfg.cullR - 40 and touched then
                 it.o.LocalTransparencyModifier = 0
                 doorsBoostCullTouched[it.o] = nil
             end
@@ -4392,7 +4429,7 @@ local function doorsBoostMuteNew(obj)
     local cn = obj.ClassName
     if cn == "Decal" or cn == "Texture" then
         local ok, val = pcall(function() return obj.Transparency end)
-        if ok and val == 0 then
+        if doorsBoostCfg.texOff and ok and val == 0 then -- 5.28: параметр
             table.insert(doorsBoostBackup, { o = obj, p = "Transparency", v = 0 })
             pcall(function() obj.Transparency = 1 end)
         end
@@ -4410,13 +4447,13 @@ local function doorsBoostMuteNew(obj)
             pcall(function() obj.Shadows = false end)
         end
         local okE, valE = pcall(function() return obj.Enabled end)
-        if okE and valE then
+        if doorsBoostCfg.lampOff and okE and valE then -- 5.28: параметр
             table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
             pcall(function() obj.Enabled = false end)
         end
     elseif cn == "MeshPart" then
         local okT, valT = pcall(function() return obj.TextureID end)
-        if okT and valT ~= "" then
+        if doorsBoostCfg.texOff and okT and valT ~= "" then -- 5.28: параметр
             table.insert(doorsBoostBackup, { o = obj, p = "TextureID", v = valT })
             pcall(function() obj.TextureID = "" end)
         end
@@ -4424,6 +4461,28 @@ local function doorsBoostMuteNew(obj)
         if okS and valS then
             table.insert(doorsBoostBackup, { o = obj, p = "CastShadow", v = true })
             pcall(function() obj.CastShadow = false end)
+        end
+    elseif cn == "Accessory" then
+        -- 5.28: аксессуары чужих прячем сразу при появлении
+        local h = obj:FindFirstChild("Handle")
+        if doorsBoostCfg.charSimplify and h then
+            local myCh = Players.LocalPlayer and Players.LocalPlayer.Character
+            if not myCh or not h:IsDescendantOf(myCh) then
+                local okH, trH = pcall(function() return h.Transparency end)
+                if okH and trH < 1 then
+                    table.insert(doorsBoostBackup, { o = h, p = "Transparency", v = trH })
+                    pcall(function() h.Transparency = 1 end)
+                end
+            end
+        end
+    elseif cn == "Sound" then
+        -- 5.28: звуки мира глушим сразу (по параметру)
+        if doorsBoostCfg.soundOff then
+            local okP, plP = pcall(function() return obj.IsPlaying end)
+            if okP and plP then
+                table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
+                pcall(function() obj:Stop() end)
+            end
         end
     elseif obj:IsA("BasePart") then
         local okS, valS = pcall(function() return obj.CastShadow end)
@@ -4446,6 +4505,8 @@ local function setDoorsFpsBoost(on)
         end)
         boostBackupSet(Lighting, "GlobalShadows")
         pcall(function() Lighting.GlobalShadows = false end)
+        boostBackupSet(Lighting, "ShadowSoftness") -- 5.28: ещё злее
+        pcall(function() Lighting.ShadowSoftness = 0 end)
         boostBackupSet(Lighting, "FogEnd")
         pcall(function() Lighting.FogEnd = 100000 end)
         boostBackupSet(Lighting, "EnvironmentDiffuseScale")
@@ -4465,33 +4526,37 @@ local function setDoorsFpsBoost(on)
         end
         doorsBoostScan()
         doorsBoostDeepScan()
-        pcall(function()
-            local StarterGui = game:GetService("StarterGui")
-            for _, ct in ipairs({ Enum.CoreGuiType.Chat, Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.EmotesMenu }) do
-                local okC, curC = pcall(function() return StarterGui:GetCoreGuiEnabled(ct) end)
-                if okC then
-                    table.insert(doorsBoostBackup, { o = ct, p = "__coregui", v = curC })
-                    pcall(function() StarterGui:SetCoreGuiEnabled(ct, false) end)
+        if doorsBoostCfg.coreguiOff then -- 5.28: параметр
+            pcall(function()
+                local StarterGui = game:GetService("StarterGui")
+                for _, ct in ipairs({ Enum.CoreGuiType.Chat, Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.EmotesMenu }) do
+                    local okC, curC = pcall(function() return StarterGui:GetCoreGuiEnabled(ct) end)
+                    if okC then
+                        table.insert(doorsBoostBackup, { o = ct, p = "__coregui", v = curC })
+                        pcall(function() StarterGui:SetCoreGuiEnabled(ct, false) end)
+                    end
                 end
-            end
-        end)
+            end)
+        end
         boostBackupSet(workspace, "InterpolationThrottling")
         pcall(function() workspace.InterpolationThrottling = Enum.InterpolationThrottlingMode.Disabled end)
-        -- 5.27: атмосфера и облака
-        pcall(function()
-            local atm = Lighting:FindFirstChildOfClass("Atmosphere")
-            if atm then
-                boostBackupSet(atm, "Density")
-                atm.Density = 0
-            end
-        end)
-        pcall(function()
-            local clouds = workspace:FindFirstChildOfClass("Clouds")
-            if clouds then
-                boostBackupSet(clouds, "Enabled")
-                clouds.Enabled = false
-            end
-        end)
+        -- 5.27: атмосфера и облака (5.28: параметр)
+        if doorsBoostCfg.atmOff then
+            pcall(function()
+                local atm = Lighting:FindFirstChildOfClass("Atmosphere")
+                if atm then
+                    boostBackupSet(atm, "Density")
+                    atm.Density = 0
+                end
+            end)
+            pcall(function()
+                local clouds = workspace:FindFirstChildOfClass("Clouds")
+                if clouds then
+                    boostBackupSet(clouds, "Enabled")
+                    clouds.Enabled = false
+                end
+            end)
+        end
         -- 5.27: мгновенная чистка новых комнат
         doorsBoostLiveQueue = {}
         doorsBoostLiveConn = workspace.DescendantAdded:Connect(function(obj)
@@ -4502,10 +4567,10 @@ local function setDoorsFpsBoost(on)
         tSpawn(function() -- 5.27: порции по 80 объектов за кадр
             while doorsBoostOn do
                 RunService.Heartbeat:Wait()
-                local limit = math.min(#doorsBoostLiveQueue, 80)
+                local limit = math.min(#doorsBoostLiveQueue, 120) -- 5.28: порция больше
                 for _ = 1, limit do
                     local obj = table.remove(doorsBoostLiveQueue, 1)
-                    if obj and obj.Parent then
+                    if obj and obj.Parent and doorsBoostCfg.liveClean then -- 5.28: параметр
                         pcall(doorsBoostMuteNew, obj)
                     end
                 end
@@ -4513,10 +4578,10 @@ local function setDoorsFpsBoost(on)
         end)
         tSpawn(function()
             while doorsBoostCullRun do
-                -- 5.21: пересборка кэша раз в 5 сек (лёгкий режим)
+                -- 5.21/5.28: пересборка кэша раз в 3 сек (ещё злее)
                 doorsBoostCullRebuild()
                 local t0 = 0
-                while doorsBoostCullRun and t0 < 5 do
+                while doorsBoostCullRun and t0 < 3 do
                     tWait(1)
                     t0 = t0 + 1
                     if doorsBoostCullRun then
@@ -4571,6 +4636,14 @@ local function destroyDoorsPanel()
     if doorsBoostWin then -- 5.25: закрыть и окно бустера
         pcall(function() doorsBoostWin:Destroy() end)
         doorsBoostWin = nil
+    end
+    if doorsSetWin then -- 5.28: закрыть окно настроек
+        pcall(function() doorsSetWin:Destroy() end)
+        doorsSetWin = nil
+    end
+    if doorsHelpWin then -- 5.28: закрыть окно «i»
+        pcall(function() doorsHelpWin:Destroy() end)
+        doorsHelpWin = nil
     end
     if doorsDragConn then
         pcall(function() doorsDragConn:Disconnect() end)
@@ -4656,11 +4729,12 @@ local function buildDoorsPanel(def)
     doorsPanel = panel
     doorsBgImg = bg
 
-    -- 5.25: МЕНЮ ФУНКЦИЙ DOORS — карточки «название + i + кнопка» (как в основном хабе).
-    -- Кнопка карточки открывает ОТДЕЛЬНОЕ GUI-окно. Фото Отеля остаётся слева.
+
+    -- 5.28: СТРУКТУРА КАК В ОСНОВНОМ ХАБЕ — две колонки: слева вкладки, справа функции.
+    -- Строки функций ПРОЗРАЧНЫЕ, тумблер у правого края, «i» открывает ОТДЕЛЬНОЕ окно описания.
     local funcsScroll = Instance.new("ScrollingFrame")
     funcsScroll.Name = "DoorsFuncs"
-    funcsScroll.Size = UDim2.new(0, 236, 1, -76)
+    funcsScroll.Size = UDim2.new(1, -170, 1, -76)
     funcsScroll.Position = UDim2.new(1, -14, 0, 56)
     funcsScroll.AnchorPoint = Vector2.new(1, 0)
     funcsScroll.BackgroundTransparency = 1
@@ -4676,7 +4750,207 @@ local function buildDoorsPanel(def)
     ffl.SortOrder = Enum.SortOrder.LayoutOrder
     ffl.Parent = funcsScroll
 
-    -- 5.25: ОТДЕЛЬНОЕ GUI-окно БУСТЕРА (живой FPS + тумблер, перетаскивается)
+    -- 5.28: колонка ВКЛАДОК (как в хабе)
+    local tabsCol = Instance.new("Frame")
+    tabsCol.Name = "DoorsTabs"
+    tabsCol.Size = UDim2.new(0, 128, 1, -76)
+    tabsCol.Position = UDim2.new(0, 14, 0, 56)
+    tabsCol.BackgroundTransparency = 1
+    tabsCol.BorderSizePixel = 0
+    tabsCol.ZIndex = 902
+    tabsCol.Parent = panel
+    local tcl = Instance.new("UIListLayout")
+    tcl.Padding = UDim.new(0, 8)
+    tcl.SortOrder = Enum.SortOrder.LayoutOrder
+    tcl.Parent = tabsCol
+
+    -- 5.28: вкладка «Инфо»
+    local infoPanel = Instance.new("ScrollingFrame")
+    infoPanel.Name = "DoorsInfoTab"
+    infoPanel.Size = UDim2.new(1, -170, 1, -76)
+    infoPanel.Position = UDim2.new(1, -14, 0, 56)
+    infoPanel.AnchorPoint = Vector2.new(1, 0)
+    infoPanel.BackgroundTransparency = 1
+    infoPanel.BorderSizePixel = 0
+    infoPanel.ScrollBarThickness = 3
+    infoPanel.ScrollBarImageColor3 = DOORS_GOLD
+    infoPanel.CanvasSize = UDim2.new(0, 0, 0, 0)
+    infoPanel.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    infoPanel.Visible = false
+    infoPanel.ZIndex = 902
+    infoPanel.Parent = panel
+    local ipl = Instance.new("UIListLayout")
+    ipl.Padding = UDim.new(0, 10)
+    ipl.SortOrder = Enum.SortOrder.LayoutOrder
+    ipl.Parent = infoPanel
+
+    local infoText = Instance.new("TextLabel")
+    infoText.Size = UDim2.new(1, -8, 0, 0)
+    infoText.AutomaticSize = Enum.AutomaticSize.Y
+    infoText.BackgroundTransparency = 1
+    infoText.Font = Enum.Font.Gotham
+    infoText.TextSize = 13
+    infoText.TextColor3 = COLORS.Text
+    infoText.TextXAlignment = Enum.TextXAlignment.Left
+    infoText.TextYAlignment = Enum.TextYAlignment.Top
+    infoText.TextWrapped = true
+    infoText.Text = ""
+    infoText.LayoutOrder = 1
+    infoText.ZIndex = 903
+    infoText.Parent = infoPanel
+
+    local curTab = "funcs"
+    local tabBtns = {}
+    local function selectTab(name)
+        curTab = name
+        funcsScroll.Visible = (name == "funcs")
+        infoPanel.Visible = (name == "info")
+        for tn, bb in pairs(tabBtns) do
+            pcall(function()
+                if tn == name then
+                    bb.BackgroundColor3 = Color3.fromRGB(48, 34, 14)
+                    bb.BackgroundTransparency = 0.1
+                    bb.TextColor3 = DOORS_GOLD
+                else
+                    bb.BackgroundColor3 = Color3.fromRGB(48, 34, 14)
+                    bb.BackgroundTransparency = 1
+                    bb.TextColor3 = COLORS.TextDim
+                end
+            end)
+        end
+    end
+    local function addTabBtn(order, name, label)
+        local tb = Instance.new("TextButton")
+        tb.Size = UDim2.new(1, 0, 0, 42)
+        tb.BackgroundColor3 = Color3.fromRGB(48, 34, 14)
+        tb.BackgroundTransparency = 1
+        tb.BorderSizePixel = 0
+        tb.Font = Enum.Font.GothamBold
+        tb.TextSize = 14
+        tb.TextColor3 = COLORS.TextDim
+        tb.Text = label
+        tb.AutoButtonColor = false
+        tb.ZIndex = 903
+        tb.LayoutOrder = order
+        tb.Parent = tabsCol
+        local tbc = Instance.new("UICorner"); tbc.CornerRadius = UDim.new(0, 10); tbc.Parent = tb
+        local tbs = Instance.new("UIStroke"); tbs.Color = DOORS_GOLD; tbs.Thickness = 1; tbs.Transparency = 0.6; tbs.Parent = tb
+        tabBtns[name] = tb
+        tb.Activated:Connect(function()
+            selectTab(name)
+        end)
+    end
+    addTabBtn(1, "funcs", "Функции")
+    addTabBtn(2, "info", "Инфо")
+    selectTab("funcs")
+
+    infoText.Text = [[🚪 GLUH • DOORS — подскрипт Отеля (LSPLASH)
+
+Структура как в основном хабе: слева вкладки, справа функции. Тумблер у правого края включает функцию, «i» открывает описание отдельным окном.
+
+ФУНКЦИИ:
+• 🔥 FPS Boost — главный бустер: гасит лампы и тени, туман, пост-эффекты, частицы, чистит текстуры и материалы дальних комнат, мгновенно глушит эффекты новых комнат, снимает лимит кадров.
+• 📊 Окошко FPS — компактное окно с живым счётчиком кадров и тумблером буста.
+• ⚙ Настройки бустера — параметры буста: радиус чистки, лампы, текстуры, материалы, новые комнаты, атмосфера, чат/лист игроков, ники, аксессуары чужих, звуки.
+
+Фото Отеля настоящие и обновляются автоматически. Работает во всех местах DOORS: лобби, Отель, Шахты.
+
+Developer: Vibe Code (Mistral AI)]]
+
+    -- 5.28: «i» — ОТДЕЛЬНОЕ окно описания (механика как в хабе), а не уведомление
+    local function openDoorsHelp(titleTxt, descTxt)
+        if doorsHelpWin then
+            pcall(function() doorsHelpWin:Destroy() end)
+            doorsHelpWin = nil
+        end
+        local overlay = Instance.new("Frame")
+        overlay.Name = "DoorsHelpOverlay"
+        overlay.Size = UDim2.new(1, 0, 1, 0)
+        overlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+        overlay.BackgroundTransparency = 0.55
+        overlay.BorderSizePixel = 0
+        overlay.Active = true
+        overlay.ZIndex = 920
+        overlay.Parent = gui
+
+        local pop = Instance.new("Frame")
+        pop.Size = UDim2.new(0, 360, 0, 0)
+        pop.AutomaticSize = Enum.AutomaticSize.Y
+        pop.AnchorPoint = Vector2.new(0.5, 0.5)
+        pop.Position = UDim2.new(0.5, 0, 0.5, 0)
+        pop.BackgroundColor3 = Color3.fromRGB(16, 11, 6)
+        pop.BackgroundTransparency = 0.03
+        pop.BorderSizePixel = 0
+        pop.Active = true
+        pop.ZIndex = 921
+        pop.Parent = overlay
+        local ppc = Instance.new("UICorner"); ppc.CornerRadius = UDim.new(0, 12); ppc.Parent = pop
+        local pps = Instance.new("UIStroke"); pps.Color = DOORS_GOLD; pps.Thickness = 1.5; pps.Transparency = 0.3; pps.Parent = pop
+        local pPad = Instance.new("UIPadding")
+        pPad.PaddingTop = UDim.new(0, 12)
+        pPad.PaddingBottom = UDim.new(0, 12)
+        pPad.PaddingLeft = UDim.new(0, 14)
+        pPad.PaddingRight = UDim.new(0, 14)
+        pPad.Parent = pop
+        local pList = Instance.new("UIListLayout")
+        pList.Padding = UDim.new(0, 10)
+        pList.SortOrder = Enum.SortOrder.LayoutOrder
+        pList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+        pList.Parent = pop
+
+        local ph = Instance.new("TextLabel")
+        ph.Size = UDim2.new(1, 0, 0, 22)
+        ph.BackgroundTransparency = 1
+        ph.Font = Enum.Font.GothamBlack
+        ph.TextSize = 15
+        ph.TextColor3 = DOORS_GOLD
+        ph.TextXAlignment = Enum.TextXAlignment.Left
+        ph.TextTruncate = Enum.TextTruncate.AtEnd
+        ph.Text = titleTxt
+        ph.LayoutOrder = 1
+        ph.ZIndex = 922
+        ph.Parent = pop
+
+        local pb = Instance.new("TextLabel")
+        pb.Size = UDim2.new(1, 0, 0, 0)
+        pb.AutomaticSize = Enum.AutomaticSize.Y
+        pb.BackgroundTransparency = 1
+        pb.Font = Enum.Font.Gotham
+        pb.TextSize = 13
+        pb.TextColor3 = COLORS.Text
+        pb.TextXAlignment = Enum.TextXAlignment.Left
+        pb.TextYAlignment = Enum.TextYAlignment.Top
+        pb.TextWrapped = true
+        pb.Text = descTxt
+        pb.LayoutOrder = 2
+        pb.ZIndex = 922
+        pb.Parent = pop
+
+        local closeB = Instance.new("TextButton")
+        closeB.Size = UDim2.new(1, 0, 0, 34)
+        closeB.BackgroundColor3 = Color3.fromRGB(48, 34, 14)
+        closeB.BorderSizePixel = 0
+        closeB.Font = Enum.Font.GothamBold
+        closeB.TextSize = 13
+        closeB.TextColor3 = DOORS_GOLD
+        closeB.Text = "Закрыть"
+        closeB.AutoButtonColor = false
+        closeB.LayoutOrder = 3
+        closeB.ZIndex = 922
+        closeB.Parent = pop
+        local cbc = Instance.new("UICorner"); cbc.CornerRadius = UDim.new(0, 8); cbc.Parent = closeB
+
+        closeB.Activated:Connect(function()
+            pcall(function() overlay:Destroy() end)
+            if doorsHelpWin == overlay then
+                doorsHelpWin = nil
+            end
+        end)
+
+        doorsHelpWin = overlay
+    end
+
+    -- 5.25/5.28: ОТДЕЛЬНОЕ GUI-окно БУСТЕРА — компактное: живой FPS + тумблер
     local function openBoosterWindow()
         if doorsBoostWin then
             notify("Окно бустера уже открыто.", "Warn")
@@ -4684,7 +4958,7 @@ local function buildDoorsPanel(def)
         end
         local win = Instance.new("Frame")
         win.Name = "DoorsBoosterWin"
-        win.Size = UDim2.new(0, 224, 0, 206) -- 5.27: выше под кнопки радиуса
+        win.Size = UDim2.new(0, 200, 0, 148) -- 5.28: компактнее (радиус уехал в настройки)
         win.Position = UDim2.new(0.5, 70, 0.5, 60)
         win.BackgroundColor3 = Color3.fromRGB(16, 11, 6)
         win.BackgroundTransparency = 0.05
@@ -4696,11 +4970,11 @@ local function buildDoorsPanel(def)
         local wis = Instance.new("UIStroke"); wis.Color = DOORS_GOLD; wis.Thickness = 1.5; wis.Transparency = 0.3; wis.Parent = win
 
         local wHead = Instance.new("TextLabel")
-        wHead.Size = UDim2.new(1, -46, 0, 20)
-        wHead.Position = UDim2.new(0, 10, 0, 6)
+        wHead.Size = UDim2.new(1, -46, 0, 18)
+        wHead.Position = UDim2.new(0, 8, 0, 5)
         wHead.BackgroundTransparency = 1
         wHead.Font = Enum.Font.GothamBold
-        wHead.TextSize = 13
+        wHead.TextSize = 12
         wHead.TextColor3 = DOORS_GOLD
         wHead.TextXAlignment = Enum.TextXAlignment.Left
         wHead.Text = "🔥 FPS БУСТЕР"
@@ -4708,13 +4982,13 @@ local function buildDoorsPanel(def)
         wHead.Parent = win
 
         local wx = Instance.new("TextButton")
-        wx.Size = UDim2.new(0, 26, 0, 26)
-        wx.Position = UDim2.new(1, -32, 0, 5)
+        wx.Size = UDim2.new(0, 24, 0, 24)
+        wx.Position = UDim2.new(1, -29, 0, 4)
         wx.BackgroundColor3 = COLORS.Close
         wx.BackgroundTransparency = 0.25
         wx.BorderSizePixel = 0
         wx.Font = Enum.Font.GothamBold
-        wx.TextSize = 13
+        wx.TextSize = 12
         wx.TextColor3 = Color3.fromRGB(255, 255, 255)
         wx.Text = "X"
         wx.AutoButtonColor = false
@@ -4722,13 +4996,12 @@ local function buildDoorsPanel(def)
         wx.Parent = win
         local wxc = Instance.new("UICorner"); wxc.CornerRadius = UDim.new(0, 7); wxc.Parent = wx
 
-        -- живой счётчик НАСТОЯЩЕГО FPS (переехал из панели)
         local fpsVal = Instance.new("TextLabel")
-        fpsVal.Size = UDim2.new(1, -20, 0, 46)
-        fpsVal.Position = UDim2.new(0, 10, 0, 28)
+        fpsVal.Size = UDim2.new(1, -16, 0, 40)
+        fpsVal.Position = UDim2.new(0, 8, 0, 24)
         fpsVal.BackgroundTransparency = 1
         fpsVal.Font = Enum.Font.GothamBold
-        fpsVal.TextSize = 38
+        fpsVal.TextSize = 34
         fpsVal.TextColor3 = COLORS.Text
         fpsVal.TextXAlignment = Enum.TextXAlignment.Left
         fpsVal.Text = "..."
@@ -4736,8 +5009,8 @@ local function buildDoorsPanel(def)
         fpsVal.Parent = win
 
         local fpsHint = Instance.new("TextLabel")
-        fpsHint.Size = UDim2.new(1, -20, 0, 12)
-        fpsHint.Position = UDim2.new(0, 10, 0, 74)
+        fpsHint.Size = UDim2.new(1, -16, 0, 12)
+        fpsHint.Position = UDim2.new(0, 8, 0, 64)
         fpsHint.BackgroundTransparency = 1
         fpsHint.Font = Enum.Font.Gotham
         fpsHint.TextSize = 10
@@ -4748,8 +5021,8 @@ local function buildDoorsPanel(def)
         fpsHint.Parent = win
 
         local boostBtn = Instance.new("TextButton")
-        boostBtn.Size = UDim2.new(1, -16, 0, 30)
-        boostBtn.Position = UDim2.new(0, 8, 1, -38)
+        boostBtn.Size = UDim2.new(1, -12, 0, 30)
+        boostBtn.Position = UDim2.new(0, 6, 1, -36)
         boostBtn.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
         boostBtn.BorderSizePixel = 0
         boostBtn.Font = Enum.Font.GothamBold
@@ -4760,60 +5033,6 @@ local function buildDoorsPanel(def)
         boostBtn.ZIndex = 911
         boostBtn.Parent = win
         local wbc = Instance.new("UICorner"); wbc.CornerRadius = UDim.new(0, 7); wbc.Parent = boostBtn
-
-        -- 5.27: радиус чистки дальних комнат
-        local radLbl = Instance.new("TextLabel")
-        radLbl.Size = UDim2.new(1, -20, 0, 12)
-        radLbl.Position = UDim2.new(0, 10, 0, 92)
-        radLbl.BackgroundTransparency = 1
-        radLbl.Font = Enum.Font.Gotham
-        radLbl.TextSize = 10
-        radLbl.TextColor3 = COLORS.TextDim
-        radLbl.TextXAlignment = Enum.TextXAlignment.Left
-        radLbl.Text = "РАДИУС ЧИСТКИ ДАЛЬНИХ КОМНАТ (ступени)"
-        radLbl.ZIndex = 911
-        radLbl.Parent = win
-
-        local radBtns = {}
-        local function setRad(r)
-            doorsBoostCullR = r
-            for rr, bb2 in pairs(radBtns) do
-                pcall(function()
-                    if rr == r then
-                        bb2.BackgroundColor3 = COLORS.Good
-                        bb2.TextColor3 = Color3.fromRGB(10, 30, 20)
-                    else
-                        bb2.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
-                        bb2.TextColor3 = DOORS_GOLD
-                    end
-                end)
-            end
-            if doorsBoostOn then
-                tSpawn(doorsBoostCullRebuild)
-            end
-        end
-        local rads = { 150, 300, 500 }
-        for idx = 1, #rads do
-            local rb = Instance.new("TextButton")
-            rb.Size = UDim2.new(0, 60, 0, 24)
-            rb.Position = UDim2.new(0, 10 + (idx - 1) * 70, 0, 108)
-            rb.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
-            rb.BorderSizePixel = 0
-            rb.Font = Enum.Font.GothamBold
-            rb.TextSize = 11
-            rb.TextColor3 = DOORS_GOLD
-            rb.Text = tostring(rads[idx])
-            rb.AutoButtonColor = false
-            rb.ZIndex = 911
-            rb.Parent = win
-            local rbc = Instance.new("UICorner"); rbc.CornerRadius = UDim.new(0, 6); rbc.Parent = rb
-            radBtns[rads[idx]] = rb
-            rb.Activated:Connect(function()
-                setRad(rads[idx])
-                notify("Радиус чистки: " .. tostring(rads[idx]) .. " ступеней.", "Good")
-            end)
-        end
-        setRad(doorsBoostCullR or 300)
 
         local function syncBtn()
             if doorsBoostOn then
@@ -4832,7 +5051,6 @@ local function buildDoorsPanel(def)
         end)
         syncBtn()
 
-        -- счётчик кадров (RenderStepped, обновление 2 раза в сек)
         local fpsFrames = 0
         local fpsAcc = 0
         doorsFpsConn = RunService.RenderStepped:Connect(function(dt)
@@ -4847,7 +5065,6 @@ local function buildDoorsPanel(def)
         end)
 
         wx.Activated:Connect(function()
-            setDoorsFpsBoost(false)
             if doorsFpsConn then
                 pcall(function() doorsFpsConn:Disconnect() end)
                 doorsFpsConn = nil
@@ -4886,66 +5103,384 @@ local function buildDoorsPanel(def)
         notify("FPS Бустер открыт — тумблер внутри.", "Good")
     end
 
-    -- карточка функции: название + i + кнопка
-    local function addFuncCard(order, title, help, act)
+    -- 5.28: НАСТРОЙКИ БУСТЕРА — отдельное окно с параметрами буста
+    local function openSettingsWindow()
+        if doorsSetWin then
+            notify("Окно настроек уже открыто.", "Warn")
+            return
+        end
+        local win = Instance.new("Frame")
+        win.Name = "DoorsBoostSettings"
+        win.Size = UDim2.new(0, 320, 0, 430)
+        win.Position = UDim2.new(0.5, 90, 0.5, 40)
+        win.BackgroundColor3 = Color3.fromRGB(16, 11, 6)
+        win.BackgroundTransparency = 0.04
+        win.BorderSizePixel = 0
+        win.Active = true
+        win.ZIndex = 910
+        win.Parent = gui
+        local wic = Instance.new("UICorner"); wic.CornerRadius = UDim.new(0, 12); wic.Parent = win
+        local wis = Instance.new("UIStroke"); wis.Color = DOORS_GOLD; wis.Thickness = 1.5; wis.Transparency = 0.3; wis.Parent = win
+
+        local wHead = Instance.new("TextLabel")
+        wHead.Size = UDim2.new(1, -46, 0, 20)
+        wHead.Position = UDim2.new(0, 10, 0, 6)
+        wHead.BackgroundTransparency = 1
+        wHead.Font = Enum.Font.GothamBold
+        wHead.TextSize = 13
+        wHead.TextColor3 = DOORS_GOLD
+        wHead.TextXAlignment = Enum.TextXAlignment.Left
+        wHead.Text = "⚙ НАСТРОЙКИ FPS БУСТЕРА"
+        wHead.ZIndex = 911
+        wHead.Parent = win
+
+        local wx = Instance.new("TextButton")
+        wx.Size = UDim2.new(0, 26, 0, 26)
+        wx.Position = UDim2.new(1, -32, 0, 5)
+        wx.BackgroundColor3 = COLORS.Close
+        wx.BackgroundTransparency = 0.25
+        wx.BorderSizePixel = 0
+        wx.Font = Enum.Font.GothamBold
+        wx.TextSize = 13
+        wx.TextColor3 = Color3.fromRGB(255, 255, 255)
+        wx.Text = "X"
+        wx.AutoButtonColor = false
+        wx.ZIndex = 911
+        wx.Parent = win
+        local wxc = Instance.new("UICorner"); wxc.CornerRadius = UDim.new(0, 7); wxc.Parent = wx
+
+        local body = Instance.new("ScrollingFrame")
+        body.Name = "SetBody"
+        body.Size = UDim2.new(1, -16, 1, -66)
+        body.Position = UDim2.new(0, 8, 0, 34)
+        body.BackgroundTransparency = 1
+        body.BorderSizePixel = 0
+        body.ScrollBarThickness = 3
+        body.ScrollBarImageColor3 = DOORS_GOLD
+        body.CanvasSize = UDim2.new(0, 0, 0, 0)
+        body.AutomaticCanvasSize = Enum.AutomaticSize.Y
+        body.ZIndex = 911
+        body.Parent = win
+        local bl = Instance.new("UIListLayout")
+        bl.Padding = UDim.new(0, 6)
+        bl.SortOrder = Enum.SortOrder.LayoutOrder
+        bl.Parent = body
+
+        -- при включённом бусте параметр применяется сразу: короткий перезапуск буста
+        local function applyNow()
+            if doorsBoostOn then
+                setDoorsFpsBoost(false)
+                setDoorsFpsBoost(true)
+            end
+        end
+
+        local setOrder = 1
+        local function addSet(label, help, key)
+            local row = Instance.new("Frame")
+            row.Size = UDim2.new(1, -6, 0, 40)
+            row.BackgroundTransparency = 1 -- 5.28: прозрачные строки как в хабе
+            row.BorderSizePixel = 0
+            row.ZIndex = 912
+            row.LayoutOrder = setOrder
+            setOrder = setOrder + 1
+            row.Parent = body
+
+            local rl = Instance.new("TextLabel")
+            rl.Size = UDim2.new(1, -100, 1, 0)
+            rl.Position = UDim2.new(0, 4, 0, 0)
+            rl.BackgroundTransparency = 1
+            rl.Font = Enum.Font.Gotham
+            rl.TextSize = 12
+            rl.TextColor3 = COLORS.Text
+            rl.TextXAlignment = Enum.TextXAlignment.Left
+            rl.TextWrapped = true
+            rl.Text = label
+            rl.ZIndex = 913
+            rl.Parent = row
+
+            local ri = Instance.new("TextButton")
+            ri.Size = UDim2.new(0, 20, 0, 20)
+            ri.Position = UDim2.new(1, -62, 0.5, 0)
+            ri.AnchorPoint = Vector2.new(0, 0.5)
+            ri.BackgroundTransparency = 1
+            ri.Font = Enum.Font.GothamBold
+            ri.TextSize = 12
+            ri.TextColor3 = DOORS_GOLD
+            ri.Text = "i"
+            ri.AutoButtonColor = false
+            ri.ZIndex = 913
+            ri.Parent = row
+            ri.Activated:Connect(function()
+                openDoorsHelp(label, help)
+            end)
+
+            local pill = Instance.new("TextButton")
+            pill.Size = UDim2.new(0, 44, 0, 22)
+            pill.Position = UDim2.new(1, -4, 0.5, 0)
+            pill.AnchorPoint = Vector2.new(1, 0.5)
+            pill.BackgroundColor3 = Color3.fromRGB(60, 45, 22)
+            pill.BorderSizePixel = 0
+            pill.Text = ""
+            pill.AutoButtonColor = false
+            pill.ZIndex = 913
+            pill.Parent = row
+            local pc2 = Instance.new("UICorner"); pc2.CornerRadius = UDim.new(0, 11); pc2.Parent = pill
+            local knob = Instance.new("Frame")
+            knob.Size = UDim2.new(0, 16, 0, 16)
+            knob.AnchorPoint = Vector2.new(0, 0.5)
+            knob.Position = UDim2.new(0, 3, 0.5, 0)
+            knob.BackgroundColor3 = DOORS_GOLD
+            knob.BorderSizePixel = 0
+            knob.ZIndex = 914
+            knob.Parent = pill
+            local kc2 = Instance.new("UICorner"); kc2.CornerRadius = UDim.new(0, 8); kc2.Parent = knob
+            local function syncP()
+                pcall(function()
+                    if doorsBoostCfg[key] then
+                        pill.BackgroundColor3 = COLORS.Good
+                        knob.Position = UDim2.new(0, 25, 0.5, 0)
+                        knob.BackgroundColor3 = Color3.fromRGB(10, 30, 20)
+                    else
+                        pill.BackgroundColor3 = Color3.fromRGB(60, 45, 22)
+                        knob.Position = UDim2.new(0, 3, 0.5, 0)
+                        knob.BackgroundColor3 = DOORS_GOLD
+                    end
+                end)
+            end
+            pill.Activated:Connect(function()
+                doorsBoostCfg[key] = not doorsBoostCfg[key]
+                syncP()
+                applyNow()
+            end)
+            syncP()
+        end
+
+        -- 5.28: радиус чистки переехал сюда из окна бустера
+        local radRow = Instance.new("Frame")
+        radRow.Size = UDim2.new(1, -6, 0, 58)
+        radRow.BackgroundTransparency = 1
+        radRow.BorderSizePixel = 0
+        radRow.ZIndex = 912
+        radRow.LayoutOrder = setOrder
+        setOrder = setOrder + 1
+        radRow.Parent = body
+        local radL = Instance.new("TextLabel")
+        radL.Size = UDim2.new(1, -30, 0, 26)
+        radL.Position = UDim2.new(0, 4, 0, 0)
+        radL.BackgroundTransparency = 1
+        radL.Font = Enum.Font.Gotham
+        radL.TextSize = 12
+        radL.TextColor3 = COLORS.Text
+        radL.TextXAlignment = Enum.TextXAlignment.Left
+        radL.Text = "Радиус чистки дальних комнат"
+        radL.ZIndex = 913
+        radL.Parent = radRow
+        local radI = Instance.new("TextButton")
+        radI.Size = UDim2.new(0, 20, 0, 20)
+        radI.Position = UDim2.new(1, -24, 0, 3)
+        radI.BackgroundTransparency = 1
+        radI.Font = Enum.Font.GothamBold
+        radI.TextSize = 12
+        radI.TextColor3 = DOORS_GOLD
+        radI.Text = "i"
+        radI.AutoButtonColor = false
+        radI.ZIndex = 913
+        radI.Parent = radRow
+        radI.Activated:Connect(function()
+            openDoorsHelp("Радиус чистки дальних комнат", "Дальние комнаты перестают рисоваться (становятся прозрачными только для тебя) и почти не тратят кадры. 150 — чистится самое близкое окружение, 300 — стандарт, 500 — максимум скорости, но далёкие комнаты исчезают раньше.")
+        end)
+        local radBtns = {}
+        local function setRad(r)
+            doorsBoostCfg.cullR = r
+            for rr, bb2 in pairs(radBtns) do
+                pcall(function()
+                    if rr == r then
+                        bb2.BackgroundColor3 = COLORS.Good
+                        bb2.TextColor3 = Color3.fromRGB(10, 30, 20)
+                    else
+                        bb2.BackgroundColor3 = Color3.fromRGB(48, 34, 14)
+                        bb2.TextColor3 = DOORS_GOLD
+                    end
+                end)
+            end
+            if doorsBoostOn then
+                tSpawn(doorsBoostCullRebuild)
+            end
+        end
+        local rads = { 150, 300, 500 }
+        for idx = 1, #rads do
+            local rb = Instance.new("TextButton")
+            rb.Size = UDim2.new(0, 56, 0, 24)
+            rb.Position = UDim2.new(0, 4 + (idx - 1) * 64, 0, 30)
+            rb.BackgroundColor3 = Color3.fromRGB(48, 34, 14)
+            rb.BorderSizePixel = 0
+            rb.Font = Enum.Font.GothamBold
+            rb.TextSize = 11
+            rb.TextColor3 = DOORS_GOLD
+            rb.Text = tostring(rads[idx])
+            rb.AutoButtonColor = false
+            rb.ZIndex = 913
+            rb.Parent = radRow
+            local rbc = Instance.new("UICorner"); rbc.CornerRadius = UDim.new(0, 6); rbc.Parent = rb
+            radBtns[rads[idx]] = rb
+            rb.Activated:Connect(function()
+                setRad(rads[idx])
+                notify("Радиус чистки: " .. tostring(rads[idx]) .. " ступеней.", "Good")
+            end)
+        end
+        setRad(doorsBoostCfg.cullR or 300)
+
+        addSet("Гасить лампы целиком", "Лампы и свет полностью выключаются — главный пожиратель FPS в Отеле. Отель станет темнее: это нормально. Хочешь яркость — включи Fullbright в основных функциях хаба.", "lampOff")
+        addSet("Чистить текстуры и декали", "Декали, наклейки и текстуры мешей делаются невидимыми — меньше работы для видеокарты.", "texOff")
+        addSet("Упрощать материалы", "Все материалы переводятся на дешёвый гладкий пластик, отражения убираются — заметный прирост FPS.", "matOff")
+        addSet("Мгновенная чистка новых комнат", "Когда сервер подгружает новую комнату, все её эффекты, лампы и текстуры глушатся сразу, ещё до того, как ты увидишь просадку.", "liveClean")
+        addSet("Атмосфера и облака", "Плотность атмосферы = 0 и облака выключены — меньше расчётов неба и дымки.", "atmOff")
+        addSet("Откл. чат, лист игроков, эмоции", "Отключает системные окна Roblox (чат, список игроков, эмоции) — они тоже тратят ресурсы. Вернутся при выключении буста.", "coreguiOff")
+        addSet("Прятать ники игроков", "Имена и здоровье над головами других игроков не рисуются.", "namesOff")
+        addSet("Прятать аксессуары чужих", "Шляпы, волосы и другие аксессуары других игроков скрываются — в Отеле с игроками это большой прирост FPS. Твой персонаж не трогается.", "charSimplify")
+        addSet("Глушить звуки мира", "Останавливает звуки окружения — небольшой прирост для процессора. Пока буст включён, звуки не играют.", "soundOff")
+
+        wx.Activated:Connect(function()
+            pcall(function() win:Destroy() end)
+            if doorsSetWin == win then
+                doorsSetWin = nil
+            end
+            notify("Настройки бустера закрыты.", "Close")
+        end)
+
+        -- перетаскивание окна пальцем
+        local sDragOn = false
+        local sDragStart, sStartPos
+        win.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+                sDragOn = true
+                sDragStart = input.Position
+                sStartPos = win.Position
+            end
+        end)
+        win.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+                sDragOn = false
+            end
+        end)
+        local sDragConn = UIS.InputChanged:Connect(function(input)
+            if sDragOn and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
+                local delta = input.Position - sDragStart
+                win.Position = UDim2.new(sStartPos.X.Scale, sStartPos.X.Offset + delta.X, sStartPos.Y.Scale, sStartPos.Y.Offset + delta.Y)
+            end
+        end)
+        win.Destroying:Connect(function()
+            pcall(function() sDragConn:Disconnect() end)
+        end)
+
+        doorsSetWin = win
+        notify("Настройки бустера открыты.", "Good")
+    end
+
+    -- 5.28: прозрачная строка функции (название слева, «i» и кнопка/тумблер справа)
+    local function addFuncRow(order, title, help, kind, act)
         local card = Instance.new("Frame")
-        card.Size = UDim2.new(1, -6, 0, 56)
-        card.BackgroundColor3 = Color3.fromRGB(16, 11, 6)
-        card.BackgroundTransparency = 0.12
+        card.Name = "FuncRow_" .. tostring(order)
+        card.Size = UDim2.new(1, -6, 0, 46)
+        card.BackgroundTransparency = 1
         card.BorderSizePixel = 0
-        card.ZIndex = 903
         card.LayoutOrder = order
+        card.ZIndex = 902
         card.Parent = funcsScroll
-        local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(0, 10); fc.Parent = card
-        local fs = Instance.new("UIStroke"); fs.Color = DOORS_GOLD; fs.Thickness = 1; fs.Transparency = 0.55; fs.Parent = card
 
         local lbl = Instance.new("TextLabel")
-        lbl.Size = UDim2.new(1, -40, 0, 16)
-        lbl.Position = UDim2.new(0, 10, 0, 7)
+        lbl.Size = UDim2.new(1, -110, 1, 0)
+        lbl.Position = UDim2.new(0, 2, 0, 0)
         lbl.BackgroundTransparency = 1
-        lbl.Font = Enum.Font.GothamSemibold
+        lbl.Font = Enum.Font.Gotham
         lbl.TextSize = 13
-        lbl.TextColor3 = COLORS.Text
+        lbl.TextColor3 = Color3.fromRGB(235, 245, 255)
         lbl.TextXAlignment = Enum.TextXAlignment.Left
-        lbl.TextTruncate = Enum.TextTruncate.AtEnd
+        lbl.TextWrapped = true
         lbl.Text = title
-        lbl.ZIndex = 904
+        lbl.ZIndex = 902
         lbl.Parent = card
 
         local ib = Instance.new("TextButton")
-        ib.Size = UDim2.new(0, 20, 0, 20)
-        ib.Position = UDim2.new(1, -28, 0, 4)
+        ib.Size = UDim2.new(0, 26, 0, 26)
+        ib.Position = UDim2.new(1, -62, 0.5, 0)
+        ib.AnchorPoint = Vector2.new(0, 0.5)
         ib.BackgroundTransparency = 1
         ib.Font = Enum.Font.GothamBold
-        ib.TextSize = 12
+        ib.TextSize = 14
         ib.TextColor3 = DOORS_GOLD
         ib.Text = "i"
-        ib.AutoButtonColor = false
-        ib.ZIndex = 904
+        ib.ZIndex = 903
         ib.Parent = card
         ib.Activated:Connect(function()
-            notify(help, "Warn")
+            openDoorsHelp(title, help)
         end)
 
-        local ab = Instance.new("TextButton")
-        ab.Size = UDim2.new(0, 92, 0, 24)
-        ab.Position = UDim2.new(1, -8, 0, 28) -- 5.26: под «i», у правого края
-        ab.AnchorPoint = Vector2.new(1, 0)
-        ab.BackgroundColor3 = Color3.fromRGB(48, 34, 14)
-        ab.BorderSizePixel = 0
-        ab.Font = Enum.Font.GothamBold
-        ab.TextSize = 11
-        ab.TextColor3 = DOORS_GOLD
-        ab.Text = "Включить"
-        ab.AutoButtonColor = false
-        ab.ZIndex = 904
-        ab.Parent = card
-        local fac = Instance.new("UICorner"); fac.CornerRadius = UDim.new(0, 6); fac.Parent = ab
-        ab.Activated:Connect(act)
+        if kind == "toggle" then
+            local pill = Instance.new("TextButton")
+            pill.Size = UDim2.new(0, 44, 0, 22)
+            pill.Position = UDim2.new(1, -10, 0.5, 0)
+            pill.AnchorPoint = Vector2.new(1, 0.5)
+            pill.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
+            pill.Text = ""
+            pill.AutoButtonColor = false
+            pill.ZIndex = 903
+            pill.Parent = card
+            local pc = Instance.new("UICorner"); pc.CornerRadius = UDim.new(1, 0); pc.Parent = pill
+            local knob = Instance.new("Frame")
+            knob.Size = UDim2.new(0, 16, 0, 16)
+            knob.Position = UDim2.new(0, 3, 0.5, 0)
+            knob.AnchorPoint = Vector2.new(0, 0.5)
+            knob.BackgroundColor3 = Color3.fromRGB(120, 140, 165)
+            knob.ZIndex = 904
+            knob.Parent = pill
+            local kc = Instance.new("UICorner"); kc.CornerRadius = UDim.new(1, 0); kc.Parent = knob
+            local function syncT()
+                if doorsBoostOn then
+                    pill.BackgroundColor3 = Color3.fromRGB(80, 230, 160)
+                    knob.Position = UDim2.new(0, 25, 0.5, 0)
+                    knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+                else
+                    pill.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
+                    knob.Position = UDim2.new(0, 3, 0.5, 0)
+                    knob.BackgroundColor3 = Color3.fromRGB(120, 140, 165)
+                end
+            end
+            syncT()
+            pill.Activated:Connect(function()
+                setDoorsFpsBoost(not doorsBoostOn)
+                syncT()
+            end)
+            tSpawn(function()
+                while card.Parent do
+                    tWait(0.5)
+                    if not card.Parent then break end
+                    pcall(syncT)
+                end
+            end)
+        else
+            local ab = Instance.new("TextButton")
+            ab.Size = UDim2.new(0, 92, 0, 26)
+            ab.Position = UDim2.new(1, -10, 0.5, 0)
+            ab.AnchorPoint = Vector2.new(1, 0.5)
+            ab.BackgroundColor3 = DOORS_GOLD
+            ab.Font = Enum.Font.GothamBold
+            ab.TextSize = 12
+            ab.TextColor3 = Color3.fromRGB(30, 22, 10)
+            ab.Text = "Открыть"
+            ab.AutoButtonColor = false
+            ab.ZIndex = 903
+            ab.Parent = card
+            local ac = Instance.new("UICorner"); ac.CornerRadius = UDim.new(0, 8); ac.Parent = ab
+            ab.Activated:Connect(function()
+                if act then pcall(act) end
+            end)
+        end
     end
 
-    addFuncCard(1, "🔥 FPS Boost", "FPS БУСТЕР: гасит тени, туман, пост-эффекты, частицы и текстуры дальних комнат, снимает лимит кадров и держит чистку автоматически. Кнопка открывает отдельное окно с живым счётчиком FPS и тумблером буста.", openBoosterWindow)
-
+    addFuncRow(1, "🔥 FPS Boost", "FPS БУСТЕР: гасит лампы и тени, чистит пост-эффекты и частицы, упрощает текстуры и материалы, прячет ники и аксессуары чужих игроков, глушит звуки, мгновенно обрабатывает новые комнаты, снимает лимит кадров. Тумблер включает и выключает буст. Все параметры — в «Настройках бустера».", "toggle")
+    addFuncRow(2, "📊 Окошко FPS", "Живой счётчик: показывает настоящий FPS прямо сейчас. Кнопка открывает компактное окошко.", "button", openBoosterWindow)
+    addFuncRow(3, "⚙ Настройки бустера", "Параметры, по которым бустер работает: лампы, текстуры, материалы, чистка новых комнат, атмосфера, системные окна, ники, аксессуары, звуки и радиус чистки. Каждое применяется мгновенно.", "button", openSettingsWindow)
     local head = Instance.new("TextLabel")
     head.Name = "DoorsHead"
     head.Size = UDim2.new(1, -60, 0, 26)
@@ -5059,6 +5594,8 @@ local function buildDoorsPanel(def)
             sub.Visible = false
             sizeBtn.Visible = false
             funcsScroll.Visible = false
+            tabsCol.Visible = false -- 5.28: вкладки/инфо тоже прячем
+            infoPanel.Visible = false -- 5.28
         else
             local pw = panel:GetAttribute("DoorsPrevW")
             local ph = panel:GetAttribute("DoorsPrevH")
@@ -5072,6 +5609,8 @@ local function buildDoorsPanel(def)
             sub.Visible = true
             sizeBtn.Visible = true
             funcsScroll.Visible = true
+            tabsCol.Visible = true -- 5.28
+            infoPanel.Visible = (curTab == "info") -- 5.28
         end
     end)
 
@@ -5626,7 +6165,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.27 BETA loaded.")
+    print("[HUB UI] ✅ 5.28 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
