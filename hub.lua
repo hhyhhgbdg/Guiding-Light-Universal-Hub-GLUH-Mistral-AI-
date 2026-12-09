@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.8 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.9 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.8 BETA",
+    Version = "5.9 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,9 +801,10 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.8: Плитки «Игры»: НАЗВАНИЕ игры перенесено ПОД плитку (не на обложке); автоперевод Roblox отключён на названиях — теперь всегда настоящее название («Super Power Tycoon», а не перевод).\n" ..
-        "• 5.7: Плитка DOORS — теперь ПЕРВАЯ (левая), на ней настоящая ОБЛОЖКА игры (иконка плейса) и НАЗВАНИЕ внизу; у запущенного скрипта на плитке метка «● ВКЛ».\n" ..
-        "• 5.6: Плитка DOORS привязана к конкретному плейсу LSPLASH (PlaceId 6516141723) — когда скрипт DOORS будет готов, он запустится только внутри этой игры.\n" ..
+    llbl.Text = "• 5.9: Плитки «Игры»: название — тем же шрифтом и цветом, что в полях ввода функций; обложка больше не искажается при изменении размера хаба (пропорции настоящей иконки сохраняются); обложки обновляются САМИ, когда Roblox меняет иконку игры (проверка раз в 5 минут).\n" ..
+        "• 5.8: Название игры перенесено ПОД плитку (не на обложке); автоперевод Roblox отключён на названиях — всегда настоящее название («Super Power Tycoon», а не перевод).\n" ..
+        "• 5.7: Плитка DOORS — теперь ПЕРВАЯ (левая), на ней настоящая ОБЛОЖКА игры (иконка плейса); у запущенного скрипта на плитке метка «● ВКЛ».\n" ..
+        "• 5.6: Плитка DOORS привязана к конкретному плейсу LSPLASH (PlaceId 6516141723) — скрипт DOORS запустится только внутри этой игры.\n" ..
         "• 5.5: Вкладка «Игры»: добавлена ТРЕТЬЯ плитка (слот под будущую игру), высота плиток увеличена.\n" ..
         "• 5.4: Плитки «Игры»: ровно 3 в ряд и прижаты к левому краю, полностью НЕПРОЗРАЧНЫЕ; запущенный скрипт подсвечивается зелёной обводкой.\n" ..
         "• 5.3–5.1: Плитки вместо карточек, запуск тапом, система игровых скриптов (скрипт выключен до нажатия, авто-выключение при закрытии хаба).\n" ..
@@ -2321,6 +2322,7 @@ local FPZOOM_STEPS = { 1, 1.5, 2, 3, 4, 6, 8, 10 }
 local fpZoomStep = 1
 local VirtualUser = game:GetService("VirtualUser")
 local Lighting = game:GetService("Lighting")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local FX_CLASSES = {
     ColorCorrectionEffect = true,
@@ -4103,7 +4105,7 @@ local function makeGameTile(order, def)
     icon.Size = UDim2.new(1, 0, 1, 0)
     icon.Position = UDim2.new(0, 0, 0, 0)
     icon.BackgroundTransparency = 1
-    icon.ScaleType = Enum.ScaleType.Crop
+    icon.ScaleType = Enum.ScaleType.Fit -- 5.9: пропорции настоящей иконки игры сохраняются
     if def.icon then
         icon.Image = def.icon
     end
@@ -4117,15 +4119,15 @@ local function makeGameTile(order, def)
     nameLbl.Position = UDim2.new(0, 0, 0, 120)
     nameLbl.BackgroundTransparency = 1
     nameLbl.AutoLocalize = false
-    nameLbl.Font = Enum.Font.GothamBold
-    nameLbl.TextSize = 13
-    nameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+    nameLbl.Font = Enum.Font.GothamSemibold -- 5.9: как в полях ввода функций
+    nameLbl.TextSize = 14
+    nameLbl.TextColor3 = COLORS.Text
     nameLbl.TextScaled = false
     nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
     nameLbl.TextWrapped = true
     nameLbl.Parent = tile
 
-    gameCards[def] = { btn = btn, stroke = bs, label = nameLbl }
+    gameCards[def] = { btn = btn, stroke = bs, label = nameLbl, icon = icon }
     setGameCardUI(def)
 
     btn.Activated:Connect(function()
@@ -4203,6 +4205,36 @@ registerGameScript{
 for gi, def in ipairs(gameScripts) do
     makeGameTile(gi, def)
 end
+
+--=== 5.9: ЖИВОЕ ОБНОВЛЕНИЕ ОБЛОЖЕК ================================
+-- Если Roblox меняет иконку игры — хаб сам подтягивает свежую картинку:
+-- MarketplaceService:GetProductInfo(placeId) -> IconImageAssetId.
+local function refreshGameIcons()
+    for _, def in ipairs(gameScripts) do
+        local ui = gameCards[def]
+        if ui and ui.icon and def.placeIds and def.placeIds[1] then
+            tSpawn(function()
+                local ok, info = pcall(function()
+                    return MarketplaceService:GetProductInfo(def.placeIds[1], Enum.InfoType.Game)
+                end)
+                if ok and type(info) == "table" and info.IconImageAssetId and info.IconImageAssetId > 0 then
+                    pcall(function()
+                        ui.icon.Image = "rbxassetid://" .. tostring(info.IconImageAssetId)
+                    end)
+                end
+            end)
+        end
+    end
+end
+
+refreshGameIcons()
+tSpawn(function()
+    while true do
+        tWait(300) -- проверка раз в 5 минут
+        if not gamesGrid.Parent then break end
+        refreshGameIcons()
+    end
+end)
 
 switchTab("Info")
 
@@ -4620,4 +4652,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.8 BETA loaded.")
+print("[HUB UI] ✅ 5.9 BETA loaded.")
