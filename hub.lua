@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.32 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.33 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.32 BETA",
+    Version = "5.33 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.32: ПО ФИДБЕКУ: 1) ЗВУКИ СУЩНОСТЕЙ: Rush/Ambush/Screech больше НЕ глушатся — теперь проверяется не только имя звука, но и имена ВСЕХ родителей (модель сущности) до 6 уровней вверх, поэтому предупреждающие звуки звучат всегда. 2) Окно настроек бустера теперь ЖИВЁТ ВНУТРИ панели подскрипта: не выходит за её рамки, масштабируется вместе с панелью при изменении размера и закрывается при свёртывании. 3) Счётчик FPS показывает десятые доли и снимает лимит кадров (setfpscap 0) сразу при открытии окна бустера.\n" ..
+    llbl.Text = "• 5.33: ПО ФИДБЕКУ: 1) «Скрыть ники игроков» теперь работает и в лобби — в DOORS ники сделаны кастомными BillboardGui над головами, теперь прячем и их (свой персонаж и теги нашего ESP не трогаются). 2) Путеводный Свет больше НЕ глушится: его звон-подсказка у ключей и все его звуки сохраняются (проверка guiding по имени и всей цепочке родителей). 3) Частицы Путеводного Света (голубые звёздочки-стёжка при побеге от Сика и у ключей) больше не отключаются бустером — в том числе в мгновенной чистке новых комнат.\n" ..
+    "• 5.32: ПО ФИДБЕКУ: 1) ЗВУКИ СУЩНОСТЕЙ: Rush/Ambush/Screech больше НЕ глушатся — теперь проверяется не только имя звука, но и имена ВСЕХ родителей (модель сущности) до 6 уровней вверх, поэтому предупреждающие звуки звучат всегда. 2) Окно настроек бустера теперь ЖИВЁТ ВНУТРИ панели подскрипта: не выходит за её рамки, масштабируется вместе с панелью при изменении размера и закрывается при свёртывании. 3) Счётчик FPS показывает десятые доли и снимает лимит кадров (setfpscap 0) сразу при открытии окна бустера.\n" ..
     "• 5.31: в ПОЛНОЭКРАННОМ режиме окно подскрипта больше НЕ перетаскивается (drag отключён); в обычном и увеличенном размере — тянется за шапку и подзаголовок, как раньше.\n" ..
     "• 5.30: ФИКСЫ ФИДБЕКА: кнопка «i» снова видна (пряталась за шестерёнкой ⚙); звуки Rush, Ambush и Screech больше НЕ глушатся бустером — это звуки-предупреждения об опасности (Seek и остальные звуки мира глушатся как раньше); перетаскивание окна работает и в полноэкранном режиме (теперь можно тянуть за шапку и подзаголовок); прокрутка полей функций и инфо гарантирована.\n" ..
     "• 5.29: ПО ФИДБЕКУ: вкладки Инфо/Функции поменяны местами, у вкладок убран фон (виден основной фон подскрипта), строка FPS Boost с тумблером и строка «Настройки бустера» убраны — теперь одна строка «🔥 FPS Бустер»: кнопка «Открыть» (окошко FPS), шестерёнка ⚙ (настройки) и «i». Радиус чистки — автоматический (кнопки 150/300/500 убраны). ГЛАВНЫЙ ФИКС: параметры бустера стояли ниже по коду, чем сканы — сканы видели nil и падали, поэтому свет не гасился; теперь конфиг объявлен до сканов и лампы/тени гасятся снова.\n" ..
@@ -4272,18 +4273,60 @@ local function boostBackupSet(obj, prop)
     end
 end
 
+-- 5.33: защита Путеводного Света — его звуки и частицы НЕ глушим (подсказка у ключей, стёжка при побеге от Сика)
+local function doorsBoostIsGuiding(obj)
+    local pA = obj
+    local hops = 0
+    while pA and pA ~= workspace and hops < 8 do
+        local pnm = string.lower(tostring(pA.Name))
+        if string.find(pnm, "guiding", 1, true) then
+            return true
+        end
+        pA = pA.Parent
+        hops = hops + 1
+    end
+    return false
+end
+
+-- 5.33: true, если объект висит над ЧУЖИМ персонажем (модель с Humanoid, не наша)
+local function doorsBoostOtherCharTag(obj)
+    local myCh = Players.LocalPlayer and Players.LocalPlayer.Character
+    local pA = obj.Parent
+    local hops = 0
+    while pA and pA ~= workspace and hops < 8 do
+        if myCh and pA == myCh then
+            return false
+        end
+        if pA:IsA("Model") and pA:FindFirstChildOfClass("Humanoid") then
+            return true
+        end
+        pA = pA.Parent
+        hops = hops + 1
+    end
+    return false
+end
+
 local function doorsBoostScan()
     local roots = { Lighting, workspace }
     for _, root in ipairs(roots) do
         for _, obj in ipairs(root:GetDescendants()) do
             local cn = obj.ClassName
             if cn == "BloomEffect" or cn == "BlurEffect" or cn == "SunRaysEffect"
-                or cn == "ColorCorrectionEffect" or cn == "DepthOfFieldEffect"
-                or cn == "ParticleEmitter" or cn == "Fire" or cn == "Smoke" or cn == "Sparkles" then
+                or cn == "ColorCorrectionEffect" or cn == "DepthOfFieldEffect" then
                 local ok, val = pcall(function() return obj.Enabled end)
                 if ok and val then
                     table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
                     pcall(function() obj.Enabled = false end)
+                end
+            elseif cn == "ParticleEmitter" or cn == "Fire" or cn == "Smoke" or cn == "Sparkles" then
+                if doorsBoostIsGuiding(obj) then
+                    -- 5.33: частицы Путеводного Света НЕ глушим (подсказки у ключей, стёжка от Сика)
+                else
+                    local ok, val = pcall(function() return obj.Enabled end)
+                    if ok and val then
+                        table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
+                        pcall(function() obj.Enabled = false end)
+                    end
                 end
             elseif cn == "PointLight" or cn == "SpotLight" or cn == "SurfaceLight" then
                 local ok, val = pcall(function() return obj.Shadows end)
@@ -4350,6 +4393,15 @@ local function doorsBoostDeepScan()
                     table.insert(doorsBoostBackup, { o = obj, p = "DisplayDistanceType", v = dd })
                     pcall(function() obj.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None end)
                 end
+            elseif cn == "BillboardGui" then
+                -- 5.33: в лобби DOORS ники — кастомные BillboardGui над чужими головами
+                if doorsBoostCfg.namesOff and tostring(obj.Name) ~= "HubESPTag" then
+                    local okB, enB = pcall(function() return obj.Enabled end)
+                    if okB and enB and doorsBoostOtherCharTag(obj) then
+                        table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
+                        pcall(function() obj.Enabled = false end)
+                    end
+                end
             elseif cn == "Accessory" then
                 -- 5.28: прячем аксессуары ЧУЖИХ персонажей (свой не трогаем)
                 local h = obj:FindFirstChild("Handle")
@@ -4369,7 +4421,7 @@ local function doorsBoostDeepScan()
                     -- 5.32: Rush/Ambush/Screech НЕ глушим — проверяем имя звука И всю цепочку родителей (модель сущности)
                     local isWarn = false
                     local nmD = string.lower(tostring(obj.Name))
-                    if string.find(nmD, "rush", 1, true) or string.find(nmD, "ambush", 1, true) or string.find(nmD, "screech", 1, true) then
+                    if string.find(nmD, "rush", 1, true) or string.find(nmD, "ambush", 1, true) or string.find(nmD, "screech", 1, true) or doorsBoostIsGuiding(obj) then -- 5.33: Путеводный Свет не глушим
                         isWarn = true
                     end
                     if not isWarn then
@@ -4462,10 +4514,14 @@ local function doorsBoostMuteNew(obj)
         end
     elseif cn == "ParticleEmitter" or cn == "Fire" or cn == "Smoke" or cn == "Sparkles"
         or cn == "Beam" or cn == "Trail" then
-        local ok, val = pcall(function() return obj.Enabled end)
-        if ok and val then
-            table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
-            pcall(function() obj.Enabled = false end)
+        if doorsBoostIsGuiding(obj) then
+            -- 5.33: частицы/лучи Путеводного Света НЕ глушим
+        else
+            local ok, val = pcall(function() return obj.Enabled end)
+            if ok and val then
+                table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
+                pcall(function() obj.Enabled = false end)
+            end
         end
     elseif cn == "PointLight" or cn == "SpotLight" or cn == "SurfaceLight" then
         local ok, val = pcall(function() return obj.Shadows end)
@@ -4508,7 +4564,7 @@ local function doorsBoostMuteNew(obj)
             -- 5.32: Rush/Ambush/Screech НЕ глушим — проверяем имя звука И всю цепочку родителей (модель сущности)
             local isWarn = false
             local nmL = string.lower(tostring(obj.Name))
-            if string.find(nmL, "rush", 1, true) or string.find(nmL, "ambush", 1, true) or string.find(nmL, "screech", 1, true) then
+            if string.find(nmL, "rush", 1, true) or string.find(nmL, "ambush", 1, true) or string.find(nmL, "screech", 1, true) or doorsBoostIsGuiding(obj) then -- 5.33: Путеводный Свет не глушим
                 isWarn = true
             end
             if not isWarn then
@@ -4530,6 +4586,15 @@ local function doorsBoostMuteNew(obj)
                     table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
                     pcall(function() obj:Stop() end)
                 end
+            end
+        end
+    elseif cn == "BillboardGui" then
+        -- 5.33: ники новых игроков в лобби (кастомные BillboardGui над чужими головами)
+        if doorsBoostCfg.namesOff and tostring(obj.Name) ~= "HubESPTag" then
+            local okB, enB = pcall(function() return obj.Enabled end)
+            if okB and enB and doorsBoostOtherCharTag(obj) then
+                table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
+                pcall(function() obj.Enabled = false end)
             end
         end
     elseif obj:IsA("BasePart") then
@@ -6131,7 +6196,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.32 BETA loaded.")
+    print("[HUB UI] ✅ 5.33 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
