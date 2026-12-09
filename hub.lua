@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.15 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.16 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.15 BETA",
+    Version = "5.16 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.15: ИСПРАВЛЕН ЗАПУСК хаба: в 5.14 в тексте списка изменений была синтаксическая ошибка (не закрытая строка) — из-неё скрипт вообще не запускался. Все правки 5.14 на месте.\n" ..
+    llbl.Text = "• 5.16: Окно DOORS: фото Отеля грузятся СРАЗУ — предзагрузка идёт сразу при запуске хаба, а не при открытии окна; кнопка размера «[ ]» получила 4-й режим — ВО ВЕСЬ ЭКРАН (как у хаба).\n" ..
+        "• 5.15: ИСПРАВЛЕН ЗАПУСК хаба: в 5.14 в тексте списка изменений была синтаксическая ошибка (не закрытая строка) — из-неё скрипт вообще не запускался. Все правки 5.14 на месте.\n" ..
         "• 5.14: Окно DOORS: убрана карточка «Функции — скоро» — видно только фото Отеля; в свёрнутом виде кнопка «—» встаёт ровно рядом с крестом (без сдвига), заголовок мельче; фото-цикл 12 сек работает.\n" ..
         "• 5.13: Окно DOORS: ПОЧИНЕН фото-цикл — фото Отеля снова сменяются каждые 12 сек (каждое фото теперь свой файл — старый способ кэшировал одну картинку); добавлена кнопка СВЁРТЫВАНИЯ «—» как в хабе (окно складывается в узкую полоску, повторный тап разворачивает).\n" ..
         "• 5.12: Окно расширено; кнопка размера «[ ]»; затемнение фона убрано; поля функций непрозрачные; фото статичное.\n" ..
@@ -4222,8 +4223,11 @@ end
 -- (раньше все фото писались в один файл, а getcustomasset кэширует по пути,
 -- поэтому картинка не менялась). Все три фото грузятся один раз.
 local doorsBgAssets = {}
+local doorsPreloaded = false -- 5.16: предзагрузка один раз при старте
 
 local function preloadDoorsBgs()
+    if doorsPreloaded then return end
+    doorsPreloaded = true
     for i, url in ipairs(DOORS_BG_URLS) do
         tSpawn(function()
             local ok, content = pcall(function()
@@ -4325,10 +4329,12 @@ local function buildDoorsPanel(def)
     xbtn.Parent = panel
     local xbc = Instance.new("UICorner"); xbc.CornerRadius = UDim.new(0, 8); xbc.Parent = xbtn
     -- 5.12: кнопка РАЗМЕРА как в хабе — циклически меняет размер окна
+    -- 5.16: последний размер в цикле — ВО ВЕСЬ ЭКРАН (как у хаба)
     local doorsSizes = {
-        UDim2.new(0, 520, 0, 420),
-        UDim2.new(0, 640, 0, 500),
-        UDim2.new(0, 440, 0, 360),
+        { s = UDim2.new(0, 520, 0, 420), full = false },
+        { s = UDim2.new(0, 640, 0, 500), full = false },
+        { s = UDim2.new(0, 440, 0, 360), full = false },
+        { s = UDim2.new(1, 0, 1, 0), full = true },
     }
     local doorsSizeIdx = 1
     local sizeBtn = Instance.new("TextButton")
@@ -4349,7 +4355,16 @@ local function buildDoorsPanel(def)
     sizeBtn.Activated:Connect(function()
         doorsSizeIdx = doorsSizeIdx + 1
         if doorsSizeIdx > #doorsSizes then doorsSizeIdx = 1 end
-        panel.Size = doorsSizes[doorsSizeIdx]
+        local pick = doorsSizes[doorsSizeIdx]
+        panel.Size = pick.s
+        if pick.full then
+            -- 5.16: во весь экран — привязка к левому верхнему углу
+            panel.AnchorPoint = Vector2.new(0, 0)
+            panel.Position = UDim2.new(0, 0, 0, 0)
+        else
+            panel.AnchorPoint = Vector2.new(0.5, 0.5)
+            panel.Position = UDim2.new(0.5, 0, 0.5, 0)
+        end
     end)
 
     xbtn.Activated:Connect(function()
@@ -4422,8 +4437,8 @@ local function buildDoorsPanel(def)
         end
     end)
 
-    -- 5.13: фото-цикл — смена каждые 12 секунд (каждое фото = свой файл)
-    preloadDoorsBgs()
+    -- 5.16: фото уже предзагружены при старте хаба — первое ставится мгновенно
+    setDoorsBg(1)
     local bi = 1
     tSpawn(function()
         while doorsPanel do
@@ -4478,6 +4493,9 @@ registerGameScript{
 for gi, def in ipairs(gameScripts) do
     makeGameTile(gi, def)
 end
+
+-- 5.16: фото Отеля грузятся сразу при запуске хаба — к открытию окна уже готовы
+preloadDoorsBgs()
 
 --=== 5.9: ЖИВОЕ ОБНОВЛЕНИЕ ОБЛОЖЕК ================================
 -- Если Roblox меняет иконку игры — хаб сам подтягивает свежую картинку:
@@ -4925,4 +4943,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.15 BETA loaded.")
+print("[HUB UI] ✅ 5.16 BETA loaded.")
