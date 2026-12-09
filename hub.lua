@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.33 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.34 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.33 BETA",
+    Version = "5.34 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.33: ПО ФИДБЕКУ: 1) «Скрыть ники игроков» теперь работает и в лобби — в DOORS ники сделаны кастомными BillboardGui над головами, теперь прячем и их (свой персонаж и теги нашего ESP не трогаются). 2) Путеводный Свет больше НЕ глушится: его звон-подсказка у ключей и все его звуки сохраняются (проверка guiding по имени и всей цепочке родителей). 3) Частицы Путеводного Света (голубые звёздочки-стёжка при побеге от Сика и у ключей) больше не отключаются бустером — в том числе в мгновенной чистке новых комнат.\n" ..
+    llbl.Text = "• 5.34: ФИКС НИКОВ В ЛОББИ: в DOORS таблички с никами висят в отдельной папке, а не на персонажах, поэтому прошлая проверка их не видела. Теперь ник прячется ПО ТЕКСТУ: если внутри таблички написан ник любого игрока на сервере — она скрывается, где бы она ни висила (теги нашего ESP по-прежнему не трогаются). ЗВУКИ: «Глушить звуки мира» теперь глушит ТОЛЬКО зацикленный фоновый звук — разовые подсказки (звон Путеводного Света у ключей, звуки сущностей, двери) звучат всегда.\n" ..
+    "• 5.33: ПО ФИДБЕКУ: 1) «Скрыть ники игроков» теперь работает и в лобби — в DOORS ники сделаны кастомными BillboardGui над головами, теперь прячем и их (свой персонаж и теги нашего ESP не трогаются). 2) Путеводный Свет больше НЕ глушится: его звон-подсказка у ключей и все его звуки сохраняются (проверка guiding по имени и всей цепочке родителей). 3) Частицы Путеводного Света (голубые звёздочки-стёжка при побеге от Сика и у ключей) больше не отключаются бустером — в том числе в мгновенной чистке новых комнат.\n" ..
     "• 5.32: ПО ФИДБЕКУ: 1) ЗВУКИ СУЩНОСТЕЙ: Rush/Ambush/Screech больше НЕ глушатся — теперь проверяется не только имя звука, но и имена ВСЕХ родителей (модель сущности) до 6 уровней вверх, поэтому предупреждающие звуки звучат всегда. 2) Окно настроек бустера теперь ЖИВЁТ ВНУТРИ панели подскрипта: не выходит за её рамки, масштабируется вместе с панелью при изменении размера и закрывается при свёртывании. 3) Счётчик FPS показывает десятые доли и снимает лимит кадров (setfpscap 0) сразу при открытии окна бустера.\n" ..
     "• 5.31: в ПОЛНОЭКРАННОМ режиме окно подскрипта больше НЕ перетаскивается (drag отключён); в обычном и увеличенном размере — тянется за шапку и подзаголовок, как раньше.\n" ..
     "• 5.30: ФИКСЫ ФИДБЕКА: кнопка «i» снова видна (пряталась за шестерёнкой ⚙); звуки Rush, Ambush и Screech больше НЕ глушатся бустером — это звуки-предупреждения об опасности (Seek и остальные звуки мира глушатся как раньше); перетаскивание окна работает и в полноэкранном режиме (теперь можно тянуть за шапку и подзаголовок); прокрутка полей функций и инфо гарантирована.\n" ..
@@ -4288,6 +4289,30 @@ local function doorsBoostIsGuiding(obj)
     return false
 end
 
+-- 5.34: табличка с НИКОМ игрока (по тексту внутри) — работает даже если тег висит в отдельной папке
+local function doorsBoostIsNameTag(obj)
+    local names = {}
+    for _, pl in ipairs(Players:GetPlayers()) do
+        names[string.lower(tostring(pl.Name))] = true
+        names[string.lower(tostring(pl.DisplayName))] = true
+    end
+    local function scanT(o)
+        for _, ch in ipairs(o:GetChildren()) do
+            if ch:IsA("TextLabel") or ch:IsA("TextBox") then
+                local tx = string.lower(tostring(ch.Text))
+                if tx ~= "" and names[tx] then
+                    return true
+                end
+            end
+            if scanT(ch) then
+                return true
+            end
+        end
+        return false
+    end
+    return scanT(obj)
+end
+
 -- 5.33: true, если объект висит над ЧУЖИМ персонажем (модель с Humanoid, не наша)
 local function doorsBoostOtherCharTag(obj)
     local myCh = Players.LocalPlayer and Players.LocalPlayer.Character
@@ -4394,10 +4419,10 @@ local function doorsBoostDeepScan()
                     pcall(function() obj.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None end)
                 end
             elseif cn == "BillboardGui" then
-                -- 5.33: в лобби DOORS ники — кастомные BillboardGui над чужими головами
+                -- 5.33/5.34: ники — кастомные BillboardGui; 5.34: прячем и ПО ТЕКСТУ (теги бывают в отдельной папке)
                 if doorsBoostCfg.namesOff and tostring(obj.Name) ~= "HubESPTag" then
                     local okB, enB = pcall(function() return obj.Enabled end)
-                    if okB and enB and doorsBoostOtherCharTag(obj) then
+                    if okB and enB and (doorsBoostOtherCharTag(obj) or doorsBoostIsNameTag(obj)) then
                         table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
                         pcall(function() obj.Enabled = false end)
                     end
@@ -4439,7 +4464,9 @@ local function doorsBoostDeepScan()
                     end
                     if not isWarn then
                         local ok8, pl8 = pcall(function() return obj.IsPlaying end)
-                        if ok8 and pl8 then
+                        local ok9, lp9 = pcall(function() return obj.Looped end)
+                        -- 5.34: глушим ТОЛЬКО зацикленный фон — разовые подсказки (Свет, ключи, сущности) звучат всегда
+                        if ok8 and pl8 and ok9 and lp9 then
                             table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
                             pcall(function() obj:Stop() end)
                         end
@@ -4582,17 +4609,19 @@ local function doorsBoostMuteNew(obj)
             end
             if not isWarn then
                 local okP, plP = pcall(function() return obj.IsPlaying end)
-                if okP and plP then
+                local okQ, lpQ = pcall(function() return obj.Looped end)
+                -- 5.34: глушим ТОЛЬКО зацикленный фон — разовые подсказки (Свет, ключи, сущности) звучат всегда
+                if okP and plP and okQ and lpQ then
                     table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
                     pcall(function() obj:Stop() end)
                 end
             end
         end
     elseif cn == "BillboardGui" then
-        -- 5.33: ники новых игроков в лобби (кастомные BillboardGui над чужими головами)
+        -- 5.33/5.34: ники новых игроков; 5.34: прячем и ПО ТЕКСТУ
         if doorsBoostCfg.namesOff and tostring(obj.Name) ~= "HubESPTag" then
             local okB, enB = pcall(function() return obj.Enabled end)
-            if okB and enB and doorsBoostOtherCharTag(obj) then
+            if okB and enB and (doorsBoostOtherCharTag(obj) or doorsBoostIsNameTag(obj)) then
                 table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
                 pcall(function() obj.Enabled = false end)
             end
@@ -6196,7 +6225,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.33 BETA loaded.")
+    print("[HUB UI] ✅ 5.34 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
