@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.17 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.18 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.17 BETA",
+    Version = "5.18 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.17: Порядок масштабирования окна DOORS: нормальный → больше → во весь экран → снова нормальный (лишняя ступень 440×360 убрана).\n" ..
+    llbl.Text = "• 5.18: FPS BOOST В DOORS: в окне появилась плитка НАСТОЯЩЕГО FPS (живой счётчик) и тумблер буста — гасятся тени, туман, пост-эффекты, частицы и декорации, снимается лимит кадров, новые эффекты глушатся автоматически; выключение возвращает всё обратно.\n" ..
+        "• 5.17: Порядок масштабирования окна DOORS: нормальный → больше → во весь экран → снова нормальный (лишняя ступень 440×360 убрана).\n" ..
         "• 5.16: Окно DOORS: фото Отеля грузятся СРАЗУ — предзагрузка идёт сразу при запуске хаба, а не при открытии окна; кнопка размера «[ ]» получила 4-й режим — ВО ВЕСЬ ЭКРАН (как у хаба).\n" ..
         "• 5.15: ИСПРАВЛЕН ЗАПУСК хаба: в 5.14 в тексте списка изменений была синтаксическая ошибка (не закрытая строка) — из-неё скрипт вообще не запускался. Все правки 5.14 на месте.\n" ..
         "• 5.14: Окно DOORS: убрана карточка «Функции — скоро» — видно только фото Отеля; в свёрнутом виде кнопка «—» встаёт ровно рядом с крестом (без сдвига), заголовок мельче; фото-цикл 12 сек работает.\n" ..
@@ -4202,8 +4203,99 @@ local doorsPanel = nil
 local doorsBgImg = nil
 local doorsDef = nil
 local doorsDragConn = nil
+local doorsFpsConn = nil
+local doorsBoostOn = false
+local doorsBoostBackup = {}
+local doorsBoostWatchRun = false
+
+--=== 5.18: НАСТОЯЩИЙ FPS BOOST (DOORS) ==================================
+-- Гасим всё, что жрёт кадры: тени, туман, пост-эффекты, частицы, декорации.
+-- Всё сохраняется и возвращается при выключении. Новые эффекты глушатся сами.
+
+local function boostBackupSet(obj, prop)
+    local ok, val = pcall(function() return obj[prop] end)
+    if ok then
+        table.insert(doorsBoostBackup, { o = obj, p = prop, v = val })
+    end
+end
+
+local function doorsBoostScan()
+    local roots = { Lighting, workspace }
+    for _, root in ipairs(roots) do
+        for _, obj in ipairs(root:GetDescendants()) do
+            local cn = obj.ClassName
+            if cn == "BloomEffect" or cn == "BlurEffect" or cn == "SunRaysEffect"
+                or cn == "ColorCorrectionEffect" or cn == "DepthOfFieldEffect"
+                or cn == "ParticleEmitter" or cn == "Fire" or cn == "Smoke" or cn == "Sparkles" then
+                local ok, val = pcall(function() return obj.Enabled end)
+                if ok and val then
+                    table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
+                    pcall(function() obj.Enabled = false end)
+                end
+            elseif cn == "PointLight" or cn == "SpotLight" or cn == "SurfaceLight" then
+                local ok, val = pcall(function() return obj.Shadows end)
+                if ok and val then
+                    table.insert(doorsBoostBackup, { o = obj, p = "Shadows", v = true })
+                    pcall(function() obj.Shadows = false end)
+                end
+            end
+        end
+    end
+end
+
+local function setDoorsFpsBoost(on)
+    if on == doorsBoostOn then return end
+    doorsBoostOn = on
+    if on then
+        doorsBoostBackup = {}
+        pcall(function() setfpscap(999) end)
+        pcall(function() settings().Rendering.QualityLevel = 1 end)
+        boostBackupSet(Lighting, "GlobalShadows")
+        pcall(function() Lighting.GlobalShadows = false end)
+        boostBackupSet(Lighting, "FogEnd")
+        pcall(function() Lighting.FogEnd = 100000 end)
+        boostBackupSet(Lighting, "EnvironmentDiffuseScale")
+        pcall(function() Lighting.EnvironmentDiffuseScale = 0 end)
+        boostBackupSet(Lighting, "EnvironmentSpecularScale")
+        pcall(function() Lighting.EnvironmentSpecularScale = 0 end)
+        local terrain = workspace:FindFirstChildOfClass("Terrain")
+        if terrain then
+            boostBackupSet(terrain, "Decoration")
+            pcall(function() terrain.Decoration = false end)
+            boostBackupSet(terrain, "WaterWave")
+            pcall(function() terrain.WaterWave = false end)
+            boostBackupSet(terrain, "WaterReflection")
+            pcall(function() terrain.WaterReflection = false end)
+            boostBackupSet(terrain, "WaterRefraction")
+            pcall(function() terrain.WaterRefraction = false end)
+        end
+        doorsBoostScan()
+        doorsBoostWatchRun = true
+        tSpawn(function()
+            while doorsBoostWatchRun do
+                tWait(2)
+                if doorsBoostWatchRun and doorsBoostOn then
+                    doorsBoostScan()
+                end
+            end
+        end)
+        notify("DOORS FPS Boost ВКЛ: тени, туман, эффекты и частицы погашены.", "Good")
+    else
+        doorsBoostWatchRun = false
+        for _, b in ipairs(doorsBoostBackup) do
+            pcall(function() b.o[b.p] = b.v end)
+        end
+        doorsBoostBackup = {}
+        notify("DOORS FPS Boost ВЫКЛ: настройки графики возвращены.", "Warn")
+    end
+end
 
 local function destroyDoorsPanel()
+    if doorsFpsConn then
+        pcall(function() doorsFpsConn:Disconnect() end)
+        doorsFpsConn = nil
+    end
+    setDoorsFpsBoost(false)
     if doorsDragConn then
         pcall(function() doorsDragConn:Disconnect() end)
         doorsDragConn = nil
@@ -4287,6 +4379,85 @@ local function buildDoorsPanel(def)
 
     doorsPanel = panel
     doorsBgImg = bg
+
+    -- 5.18: плитка НАСТОЯЩЕГО FPS + тумблер FPS Boost
+    local fpsTile = Instance.new("Frame")
+    fpsTile.Name = "DoorsFpsTile"
+    fpsTile.Size = UDim2.new(0, 172, 0, 100)
+    fpsTile.Position = UDim2.new(0, 16, 1, -16)
+    fpsTile.AnchorPoint = Vector2.new(0, 1)
+    fpsTile.BackgroundColor3 = Color3.fromRGB(16, 11, 6)
+    fpsTile.BackgroundTransparency = 0.05
+    fpsTile.BorderSizePixel = 0
+    fpsTile.ZIndex = 903
+    fpsTile.Parent = panel
+    local ftc = Instance.new("UICorner"); ftc.CornerRadius = UDim.new(0, 10); ftc.Parent = fpsTile
+    local fts = Instance.new("UIStroke"); fts.Color = DOORS_GOLD; fts.Thickness = 1; fts.Transparency = 0.5; fts.Parent = fpsTile
+
+    local fpsTitle = Instance.new("TextLabel")
+    fpsTitle.Size = UDim2.new(1, -20, 0, 14)
+    fpsTitle.Position = UDim2.new(0, 10, 0, 6)
+    fpsTitle.BackgroundTransparency = 1
+    fpsTitle.Font = Enum.Font.GothamSemibold
+    fpsTitle.TextSize = 10
+    fpsTitle.TextColor3 = DOORS_GOLD
+    fpsTitle.TextXAlignment = Enum.TextXAlignment.Left
+    fpsTitle.Text = "НАСТОЯЩИЙ FPS"
+    fpsTitle.ZIndex = 904
+    fpsTitle.Parent = fpsTile
+
+    local fpsVal = Instance.new("TextLabel")
+    fpsVal.Size = UDim2.new(1, -20, 0, 38)
+    fpsVal.Position = UDim2.new(0, 10, 0, 20)
+    fpsVal.BackgroundTransparency = 1
+    fpsVal.Font = Enum.Font.GothamBold
+    fpsVal.TextSize = 30
+    fpsVal.TextColor3 = COLORS.Text
+    fpsVal.TextXAlignment = Enum.TextXAlignment.Left
+    fpsVal.Text = "..."
+    fpsVal.ZIndex = 904
+    fpsVal.Parent = fpsTile
+
+    local boostBtn = Instance.new("TextButton")
+    boostBtn.Size = UDim2.new(1, -16, 0, 26)
+    boostBtn.Position = UDim2.new(0, 8, 1, -32)
+    boostBtn.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
+    boostBtn.BorderSizePixel = 0
+    boostBtn.Font = Enum.Font.GothamBold
+    boostBtn.TextSize = 11
+    boostBtn.TextColor3 = DOORS_GOLD
+    boostBtn.Text = "FPS Boost: ВЫКЛ"
+    boostBtn.AutoButtonColor = false
+    boostBtn.ZIndex = 904
+    boostBtn.Parent = fpsTile
+    local bbc = Instance.new("UICorner"); bbc.CornerRadius = UDim.new(0, 6); bbc.Parent = boostBtn
+
+    boostBtn.Activated:Connect(function()
+        setDoorsFpsBoost(not doorsBoostOn)
+        if doorsBoostOn then
+            boostBtn.Text = "FPS Boost: ВКЛ"
+            boostBtn.BackgroundColor3 = COLORS.Good
+            boostBtn.TextColor3 = Color3.fromRGB(10, 30, 20)
+        else
+            boostBtn.Text = "FPS Boost: ВЫКЛ"
+            boostBtn.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
+            boostBtn.TextColor3 = DOORS_GOLD
+        end
+    end)
+
+    -- живой счётчик кадров (RenderStepped, обновление 2 раза в сек)
+    local fpsFrames = 0
+    local fpsAcc = 0
+    doorsFpsConn = RunService.RenderStepped:Connect(function(dt)
+        fpsFrames = fpsFrames + 1
+        fpsAcc = fpsAcc + dt
+        if fpsAcc >= 0.5 then
+            local fps = math.floor(fpsFrames / fpsAcc + 0.5)
+            fpsVal.Text = tostring(fps)
+            fpsFrames = 0
+            fpsAcc = 0
+        end
+    end)
 
     local head = Instance.new("TextLabel")
     head.Name = "DoorsHead"
@@ -4400,6 +4571,7 @@ local function buildDoorsPanel(def)
             head.TextSize = 14 -- 5.14: заголовок в свёрнутом виде мельче
             sub.Visible = false
             sizeBtn.Visible = false
+            fpsTile.Visible = false
         else
             local pw = panel:GetAttribute("DoorsPrevW")
             local ph = panel:GetAttribute("DoorsPrevH")
@@ -4412,6 +4584,7 @@ local function buildDoorsPanel(def)
             head.TextSize = 18 -- 5.14: заголовок обратно
             sub.Visible = true
             sizeBtn.Visible = true
+            fpsTile.Visible = true
         end
     end)
 
@@ -4943,4 +5116,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.17 BETA loaded.")
+print("[HUB UI] ✅ 5.18 BETA loaded.")
