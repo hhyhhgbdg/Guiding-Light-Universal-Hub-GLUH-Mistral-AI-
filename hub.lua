@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.4 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.5 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.4 BETA",
+    Version = "5.5 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,11 +801,12 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.4: Плитки «Игры»: ровно 3 в ряд и прижаты к левому краю, полностью НЕПРОЗРАЧНЫЕ, пока БЕЗ текста — только оранжевые прямоугольники; запущенный скрипт подсвечивается зелёной обводкой.\n" ..
+    llbl.Text = "• 5.5: Вкладка «Игры»: добавлена ТРЕТЬЯ плитка (слот под будущую игру), высота плиток увеличена.\n" ..
+        "• 5.4: Плитки «Игры»: ровно 3 в ряд и прижаты к левому краю, полностью НЕПРОЗРАЧНЫЕ, пока БЕЗ текста; запущенный скрипт подсвечивается зелёной обводкой.\n" ..
         "• 5.3: С плиток «Игры» убрана надпись «ЗАПУСТИТЬ» — запуск по нажатию на саму плитку.\n" ..
-        "• 5.2: Вкладка «Игры» — большие оранжевые плитки-кнопки (3 в ряд) с названием игры внутри; кнопки «i» убраны.\n" ..
-        "• 5.1: Вкладка «Игры» — основная часть хаба: кнопки игровых скриптов (Super Power Tycoon, DOORS — пока «СКОРО»); каждый скрипт ВЫКЛЮЧЕН, пока не нажат запуск; при закрытии хаба все игровые скрипты выключаются сами.\n" ..
-        "• 5.0 BETA — ПУБЛИЧНЫЙ БЕТА-РЕЛИЗ: первая версия для реальных игроков; все функции хаба работают (список — в RELEASES.md на GitHub); changelog очищен.\n"
+        "• 5.2: Вкладка «Игры» — большие оранжевые плитки-кнопки; кнопки «i» убраны.\n" ..
+        "• 5.1: Вкладка «Игры» — основная часть хаба: система игровых скриптов; каждый скрипт ВЫКЛЮЧЕН до запуска; при закрытии хаба все выключаются сами.\n" ..
+        "• 5.0 BETA — ПУБЛИЧНЫЙ БЕТА-РЕЛИЗ: первая версия для реальных игроков; все функции хаба работают.\n"
     llbl.TextColor3 = COLORS.TextDim
     llbl.Font = Enum.Font.Gotham
     llbl.TextSize = 12
@@ -4060,7 +4061,7 @@ gamesGrid.LayoutOrder = 1
 gamesGrid.Parent = tabGames
 
 local ggl = Instance.new("UIGridLayout")
-ggl.CellSize = UDim2.new(1/3, -4, 0, 96)
+ggl.CellSize = UDim2.new(1/3, -4, 0, 116)
 ggl.CellPadding = UDim2.new(0, 4, 0, 8)
 ggl.HorizontalAlignment = Enum.HorizontalAlignment.Left
 ggl.SortOrder = Enum.SortOrder.LayoutOrder
@@ -4134,6 +4135,13 @@ registerGameScript{
     emoji = "💪",
     comingSoon = true,
     help = "Игровой профиль для Super Power Tycoon (Rainbow Studio).\n\nСкрипт в разработке — здесь появятся функции, заточенные именно под эту игру. Когда будет готов: кнопка «ЗАПУСТИТЬ» включит его, «ВЫКЛЮЧИТЬ» — выключит, а при закрытии хаба он выключится сам.",
+}
+
+registerGameScript{
+    title = "Игра №3 (скоро)",
+    emoji = "🌙",
+    comingSoon = true,
+    help = "Слот под третий игровой скрипт.",
 }
 
 registerGameScript{
@@ -4564,4 +4572,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.4 BETA loaded.")
+print("[HUB UI] ✅ 5.5 BETA loaded.")
