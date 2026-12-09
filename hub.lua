@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.35 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.36 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.35 BETA",
+    Version = "5.36 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.35: ЗВУКИ: глушим только зацикленный фон ДАЛЬШЕ 50 стоп от тебя — всё, что играет рядом (звон Путеводного Света у ключей, подсказки), звучит всегда, даже с включённым «Глушить звуки мира». Добавлена ДИАГНОСТИКА: тумблер «Диагностика звуков» в настройках бустера НЕ глушит звуки, а показывает уведомления с именами всех играющих звуков рядом — пришли мне эти имена, и я добавлю точную защиту звуков DOORS.\n" ..
+    llbl.Text = "• 5.36: ДИАГНОСТИКА v2: 1) Тумблер «Диагностика звуков» теперь ловит КАЖДЫЙ НОВЫЙ звук (🎼), даже если он ещё не запелся — звон Путеводного Света у ключей короткий, раньше мы его просто не успевали увидеть. 2) Частицы в режиме диагностики БОЛЬШЕ НЕ глушатся, а всё, что бустер заглушил бы, приходит уведомлением 🔇 с настоящим именем — голубые звёздочки Света вернутся, а их имена я внесу в защиту. Подойди к ключу с тумблером диагностики и пришли мне текст 🎼/🔇 уведомлений.\n" ..
+    "• 5.35: ЗВУКИ: глушим только зацикленный фон ДАЛЬШЕ 50 стоп от тебя — всё, что играет рядом (звон Путеводного Света у ключей, подсказки), звучит всегда, даже с включённым «Глушить звуки мира». Добавлена ДИАГНОСТИКА: тумблер «Диагностика звуков» в настройках бустера НЕ глушит звуки, а показывает уведомления с именами всех играющих звуков рядом — пришли мне эти имена, и я добавлю точную защиту звуков DOORS.\n" ..
     "• 5.34: ФИКС НИКОВ В ЛОББИ: в DOORS таблички с никами висят в отдельной папке, а не на персонажах, поэтому прошлая проверка их не видела. Теперь ник прячется ПО ТЕКСТУ: если внутри таблички написан ник любого игрока на сервере — она скрывается, где бы она ни висила (теги нашего ESP по-прежнему не трогаются). ЗВУКИ: «Глушить звуки мира» теперь глушит ТОЛЬКО зацикленный фоновый звук — разовые подсказки (звон Путеводного Света у ключей, звуки сущностей, двери) звучат всегда.\n" ..
     "• 5.33: ПО ФИДБЕКУ: 1) «Скрыть ники игроков» теперь работает и в лобби — в DOORS ники сделаны кастомными BillboardGui над головами, теперь прячем и их (свой персонаж и теги нашего ESP не трогаются). 2) Путеводный Свет больше НЕ глушится: его звон-подсказка у ключей и все его звуки сохраняются (проверка guiding по имени и всей цепочке родителей). 3) Частицы Путеводного Света (голубые звёздочки-стёжка при побеге от Сика и у ключей) больше не отключаются бустером — в том числе в мгновенной чистке новых комнат.\n" ..
     "• 5.32: ПО ФИДБЕКУ: 1) ЗВУКИ СУЩНОСТЕЙ: Rush/Ambush/Screech больше НЕ глушатся — теперь проверяется не только имя звука, но и имена ВСЕХ родителей (модель сущности) до 6 уровней вверх, поэтому предупреждающие звуки звучат всегда. 2) Окно настроек бустера теперь ЖИВЁТ ВНУТРИ панели подскрипта: не выходит за её рамки, масштабируется вместе с панелью при изменении размера и закрывается при свёртывании. 3) Счётчик FPS показывает десятые доли и снимает лимит кадров (setfpscap 0) сразу при открытии окна бустера.\n" ..
@@ -4380,6 +4381,13 @@ local function doorsBoostScan()
             elseif cn == "ParticleEmitter" or cn == "Fire" or cn == "Smoke" or cn == "Sparkles" then
                 if doorsBoostIsGuiding(obj) then
                     -- 5.33: частицы Путеводного Света НЕ глушим (подсказки у ключей, стёжка от Сика)
+                elseif doorsBoostCfg.sndDiag then
+                    -- 5.36: диагностика — частицы НЕ глушим, показываем, ЧТО заглушили бы
+                    local keyP = "P|" .. tostring(obj.Name) .. "|" .. tostring(obj.Parent and obj.Parent.Name or "?")
+                    if not doorsSndDiagSeen[keyP] or tick() - doorsSndDiagSeen[keyP] > 30 then
+                        doorsSndDiagSeen[keyP] = tick()
+                        notify("🔇 «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "» · частица (была бы выключена)", "Warn")
+                    end
                 else
                     local ok, val = pcall(function() return obj.Enabled end)
                     if ok and val then
@@ -4586,6 +4594,13 @@ local function doorsBoostMuteNew(obj)
         or cn == "Beam" or cn == "Trail" then
         if doorsBoostIsGuiding(obj) then
             -- 5.33: частицы/лучи Путеводного Света НЕ глушим
+        elseif doorsBoostCfg.sndDiag then
+            -- 5.36: диагностика — частицы/лучи НЕ глушим, показываем, ЧТО заглушили бы
+            local keyP = "P|" .. tostring(obj.Name) .. "|" .. tostring(obj.Parent and obj.Parent.Name or "?")
+            if not doorsSndDiagSeen[keyP] or tick() - doorsSndDiagSeen[keyP] > 30 then
+                doorsSndDiagSeen[keyP] = tick()
+                notify("🔇 «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "» · частица/луч (был бы выключен)", "Warn")
+            end
         else
             local ok, val = pcall(function() return obj.Enabled end)
             if ok and val then
@@ -4653,13 +4668,11 @@ local function doorsBoostMuteNew(obj)
             local okP, plP = pcall(function() return obj.IsPlaying end)
             local okQ, lpQ = pcall(function() return obj.Looped end)
             if doorsBoostCfg.sndDiag then
-                -- 5.35: диагностика — не глушим, показываем имена играющих звуков (пришли мне их текст)
-                if okP and plP then
-                    local keyS = tostring(obj.Name) .. "|" .. tostring(obj.Parent and obj.Parent.Name or "?")
-                    if not doorsSndDiagSeen[keyS] or tick() - doorsSndDiagSeen[keyS] > 30 then
-                        doorsSndDiagSeen[keyS] = tick()
-                        notify("🎵 «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "»" .. (lpQ and " · фон" or " · разовый"), "Warn")
-                    end
+                -- 5.36: диагностика — показываем КАЖДЫЙ новый звук, даже ещё не запевшийся (звон Света короткий)
+                local keyS = tostring(obj.Name) .. "|" .. tostring(obj.Parent and obj.Parent.Name or "?")
+                if not doorsSndDiagSeen[keyS] or tick() - doorsSndDiagSeen[keyS] > 30 then
+                    doorsSndDiagSeen[keyS] = tick()
+                    notify("🎼 «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "»" .. ((okP and plP) and " · уже играет" or (lpQ and " · новый фон" or " · новый разовый")), "Warn")
                 end
             elseif not isWarn then
                 -- 5.35: глушим только ЗАЦИКЛЕННЫЙ ДАЛЕКИЙ фон — подсказки рядом со мной (Свет, ключи) звучат всегда
@@ -6278,7 +6291,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.35 BETA loaded.")
+    print("[HUB UI] ✅ 5.36 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
