@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.24 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.25 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.24 BETA",
+    Version = "5.25 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.24: ИСПРАВЛЕНО: плитка DOORS теперь работает во ВСЕХ местах игры — лобби, Отель, Шахты и будущие этажи (проверка переведена на GameId вселенной DOORS — 2440500124, а не только PlaceId лобби).\n" ..
+    llbl.Text = "• 5.25: ДОРС-окно стало МЕНЮ ФУНКЦИЙ: карточки «название + i + кнопка» как в основном хабе. Кнопка FPS Boost открывает ОТДЕЛЬНОЕ окно-бустер (перетаскивается) с живым счётчиком FPS и тумблером буста; счётчик переехал из панели.\n" ..
+        "• 5.24: ИСПРАВЛЕНО: плитка DOORS теперь работает во ВСЕХ местах игры — лобби, Отель, Шахты и будущие этажи (проверка переведена на GameId вселенной DOORS — 2440500124, а не только PlaceId лобби).\n" ..
         "• 5.23: ГЛАВНЫЙ ФИКС: найдена причина «хаб не запускается» — это лимит Luau: 200 регистров на весь скрипт (у нас было 243 переменных). Секции «Игры/DOORS» и resize вынесены в do..end, состояния функций собраны в таблицы — теперь ~175 из 200, запас на будущие функции.\n" ..
         "• 5.22: ДИАГНОСТИКА ЗАПУСКА: если хаб не открывается — точный текст ошибки показывается уведомлением, печатается в консоль и КОПИРУЕТСЯ в буфер обмена (пришли его разработчику). Шаги загрузчика защищены от падений.\n" ..
         "• 5.21: Кулинг дальних комнат стал в разы ЛЕГЧЕ (позиции кэшируются, пересборка раз в 5 сек, проверка раз в 1 сек) — убраны возможные подвисания хаба при включённом бусте. Ошибка в логе DOORS (PlayerHandlerLobby) — сбой самого DOORS, не хаба.\n" ..
@@ -4226,6 +4227,7 @@ local doorsBgImg = nil
 local doorsDef = nil
 local doorsDragConn = nil
 local doorsFpsConn = nil
+local doorsBoostWin = nil -- 5.25: отдельное GUI-окно бустера
 local doorsBoostOn = false
 local doorsBoostBackup = {}
 local doorsBoostWatchRun = false
@@ -4472,6 +4474,10 @@ local function destroyDoorsPanel()
         doorsFpsConn = nil
     end
     setDoorsFpsBoost(false)
+    if doorsBoostWin then -- 5.25: закрыть и окно бустера
+        pcall(function() doorsBoostWin:Destroy() end)
+        doorsBoostWin = nil
+    end
     if doorsDragConn then
         pcall(function() doorsDragConn:Disconnect() end)
         doorsDragConn = nil
@@ -4556,84 +4562,240 @@ local function buildDoorsPanel(def)
     doorsPanel = panel
     doorsBgImg = bg
 
-    -- 5.18: плитка НАСТОЯЩЕГО FPS + тумблер FPS Boost
-    local fpsTile = Instance.new("Frame")
-    fpsTile.Name = "DoorsFpsTile"
-    fpsTile.Size = UDim2.new(0, 172, 0, 100)
-    fpsTile.Position = UDim2.new(0, 16, 1, -16)
-    fpsTile.AnchorPoint = Vector2.new(0, 1)
-    fpsTile.BackgroundColor3 = Color3.fromRGB(16, 11, 6)
-    fpsTile.BackgroundTransparency = 0.05
-    fpsTile.BorderSizePixel = 0
-    fpsTile.ZIndex = 903
-    fpsTile.Parent = panel
-    local ftc = Instance.new("UICorner"); ftc.CornerRadius = UDim.new(0, 10); ftc.Parent = fpsTile
-    local fts = Instance.new("UIStroke"); fts.Color = DOORS_GOLD; fts.Thickness = 1; fts.Transparency = 0.5; fts.Parent = fpsTile
+    -- 5.25: МЕНЮ ФУНКЦИЙ DOORS — карточки «название + i + кнопка» (как в основном хабе).
+    -- Кнопка карточки открывает ОТДЕЛЬНОЕ GUI-окно. Фото Отеля остаётся слева.
+    local funcsScroll = Instance.new("ScrollingFrame")
+    funcsScroll.Name = "DoorsFuncs"
+    funcsScroll.Size = UDim2.new(0, 236, 1, -76)
+    funcsScroll.Position = UDim2.new(1, -14, 0, 56)
+    funcsScroll.AnchorPoint = Vector2.new(1, 0)
+    funcsScroll.BackgroundTransparency = 1
+    funcsScroll.BorderSizePixel = 0
+    funcsScroll.ScrollBarThickness = 3
+    funcsScroll.ScrollBarImageColor3 = DOORS_GOLD
+    funcsScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+    funcsScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    funcsScroll.ZIndex = 902
+    funcsScroll.Parent = panel
+    local ffl = Instance.new("UIListLayout")
+    ffl.Padding = UDim.new(0, 8)
+    ffl.SortOrder = Enum.SortOrder.LayoutOrder
+    ffl.Parent = funcsScroll
 
-    local fpsTitle = Instance.new("TextLabel")
-    fpsTitle.Size = UDim2.new(1, -20, 0, 14)
-    fpsTitle.Position = UDim2.new(0, 10, 0, 6)
-    fpsTitle.BackgroundTransparency = 1
-    fpsTitle.Font = Enum.Font.GothamSemibold
-    fpsTitle.TextSize = 10
-    fpsTitle.TextColor3 = DOORS_GOLD
-    fpsTitle.TextXAlignment = Enum.TextXAlignment.Left
-    fpsTitle.Text = "НАСТОЯЩИЙ FPS"
-    fpsTitle.ZIndex = 904
-    fpsTitle.Parent = fpsTile
-
-    local fpsVal = Instance.new("TextLabel")
-    fpsVal.Size = UDim2.new(1, -20, 0, 38)
-    fpsVal.Position = UDim2.new(0, 10, 0, 20)
-    fpsVal.BackgroundTransparency = 1
-    fpsVal.Font = Enum.Font.GothamBold
-    fpsVal.TextSize = 30
-    fpsVal.TextColor3 = COLORS.Text
-    fpsVal.TextXAlignment = Enum.TextXAlignment.Left
-    fpsVal.Text = "..."
-    fpsVal.ZIndex = 904
-    fpsVal.Parent = fpsTile
-
-    local boostBtn = Instance.new("TextButton")
-    boostBtn.Size = UDim2.new(1, -16, 0, 26)
-    boostBtn.Position = UDim2.new(0, 8, 1, -32)
-    boostBtn.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
-    boostBtn.BorderSizePixel = 0
-    boostBtn.Font = Enum.Font.GothamBold
-    boostBtn.TextSize = 11
-    boostBtn.TextColor3 = DOORS_GOLD
-    boostBtn.Text = "FPS Boost: ВЫКЛ"
-    boostBtn.AutoButtonColor = false
-    boostBtn.ZIndex = 904
-    boostBtn.Parent = fpsTile
-    local bbc = Instance.new("UICorner"); bbc.CornerRadius = UDim.new(0, 6); bbc.Parent = boostBtn
-
-    boostBtn.Activated:Connect(function()
-        setDoorsFpsBoost(not doorsBoostOn)
-        if doorsBoostOn then
-            boostBtn.Text = "FPS Boost: ВКЛ"
-            boostBtn.BackgroundColor3 = COLORS.Good
-            boostBtn.TextColor3 = Color3.fromRGB(10, 30, 20)
-        else
-            boostBtn.Text = "FPS Boost: ВЫКЛ"
-            boostBtn.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
-            boostBtn.TextColor3 = DOORS_GOLD
+    -- 5.25: ОТДЕЛЬНОЕ GUI-окно БУСТЕРА (живой FPS + тумблер, перетаскивается)
+    local function openBoosterWindow()
+        if doorsBoostWin then
+            notify("Окно бустера уже открыто.", "Warn")
+            return
         end
-    end)
+        local win = Instance.new("Frame")
+        win.Name = "DoorsBoosterWin"
+        win.Size = UDim2.new(0, 224, 0, 172)
+        win.Position = UDim2.new(0.5, 70, 0.5, 60)
+        win.BackgroundColor3 = Color3.fromRGB(16, 11, 6)
+        win.BackgroundTransparency = 0.05
+        win.BorderSizePixel = 0
+        win.Active = true
+        win.ZIndex = 910
+        win.Parent = gui
+        local wic = Instance.new("UICorner"); wic.CornerRadius = UDim.new(0, 12); wic.Parent = win
+        local wis = Instance.new("UIStroke"); wis.Color = DOORS_GOLD; wis.Thickness = 1.5; wis.Transparency = 0.3; wis.Parent = win
 
-    -- живой счётчик кадров (RenderStepped, обновление 2 раза в сек)
-    local fpsFrames = 0
-    local fpsAcc = 0
-    doorsFpsConn = RunService.RenderStepped:Connect(function(dt)
-        fpsFrames = fpsFrames + 1
-        fpsAcc = fpsAcc + dt
-        if fpsAcc >= 0.5 then
-            local fps = math.floor(fpsFrames / fpsAcc + 0.5)
-            fpsVal.Text = tostring(fps)
-            fpsFrames = 0
-            fpsAcc = 0
+        local wHead = Instance.new("TextLabel")
+        wHead.Size = UDim2.new(1, -46, 0, 20)
+        wHead.Position = UDim2.new(0, 10, 0, 6)
+        wHead.BackgroundTransparency = 1
+        wHead.Font = Enum.Font.GothamBold
+        wHead.TextSize = 13
+        wHead.TextColor3 = DOORS_GOLD
+        wHead.TextXAlignment = Enum.TextXAlignment.Left
+        wHead.Text = "🔥 FPS БУСТЕР"
+        wHead.ZIndex = 911
+        wHead.Parent = win
+
+        local wx = Instance.new("TextButton")
+        wx.Size = UDim2.new(0, 26, 0, 26)
+        wx.Position = UDim2.new(1, -32, 0, 5)
+        wx.BackgroundColor3 = COLORS.Close
+        wx.BackgroundTransparency = 0.25
+        wx.BorderSizePixel = 0
+        wx.Font = Enum.Font.GothamBold
+        wx.TextSize = 13
+        wx.TextColor3 = Color3.fromRGB(255, 255, 255)
+        wx.Text = "X"
+        wx.AutoButtonColor = false
+        wx.ZIndex = 911
+        wx.Parent = win
+        local wxc = Instance.new("UICorner"); wxc.CornerRadius = UDim.new(0, 7); wxc.Parent = wx
+
+        -- живой счётчик НАСТОЯЩЕГО FPS (переехал из панели)
+        local fpsVal = Instance.new("TextLabel")
+        fpsVal.Size = UDim2.new(1, -20, 0, 46)
+        fpsVal.Position = UDim2.new(0, 10, 0, 28)
+        fpsVal.BackgroundTransparency = 1
+        fpsVal.Font = Enum.Font.GothamBold
+        fpsVal.TextSize = 38
+        fpsVal.TextColor3 = COLORS.Text
+        fpsVal.TextXAlignment = Enum.TextXAlignment.Left
+        fpsVal.Text = "..."
+        fpsVal.ZIndex = 911
+        fpsVal.Parent = win
+
+        local fpsHint = Instance.new("TextLabel")
+        fpsHint.Size = UDim2.new(1, -20, 0, 12)
+        fpsHint.Position = UDim2.new(0, 10, 0, 74)
+        fpsHint.BackgroundTransparency = 1
+        fpsHint.Font = Enum.Font.Gotham
+        fpsHint.TextSize = 10
+        fpsHint.TextColor3 = DOORS_GOLD
+        fpsHint.TextXAlignment = Enum.TextXAlignment.Left
+        fpsHint.Text = "НАСТОЯЩИЙ FPS · кадров/сек"
+        fpsHint.ZIndex = 911
+        fpsHint.Parent = win
+
+        local boostBtn = Instance.new("TextButton")
+        boostBtn.Size = UDim2.new(1, -16, 0, 30)
+        boostBtn.Position = UDim2.new(0, 8, 1, -38)
+        boostBtn.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
+        boostBtn.BorderSizePixel = 0
+        boostBtn.Font = Enum.Font.GothamBold
+        boostBtn.TextSize = 12
+        boostBtn.TextColor3 = DOORS_GOLD
+        boostBtn.Text = "FPS Boost: ВЫКЛ"
+        boostBtn.AutoButtonColor = false
+        boostBtn.ZIndex = 911
+        boostBtn.Parent = win
+        local wbc = Instance.new("UICorner"); wbc.CornerRadius = UDim.new(0, 7); wbc.Parent = boostBtn
+
+        local function syncBtn()
+            if doorsBoostOn then
+                boostBtn.Text = "FPS Boost: ВКЛ"
+                boostBtn.BackgroundColor3 = COLORS.Good
+                boostBtn.TextColor3 = Color3.fromRGB(10, 30, 20)
+            else
+                boostBtn.Text = "FPS Boost: ВЫКЛ"
+                boostBtn.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
+                boostBtn.TextColor3 = DOORS_GOLD
+            end
         end
-    end)
+        boostBtn.Activated:Connect(function()
+            setDoorsFpsBoost(not doorsBoostOn)
+            syncBtn()
+        end)
+        syncBtn()
+
+        -- счётчик кадров (RenderStepped, обновление 2 раза в сек)
+        local fpsFrames = 0
+        local fpsAcc = 0
+        doorsFpsConn = RunService.RenderStepped:Connect(function(dt)
+            fpsFrames = fpsFrames + 1
+            fpsAcc = fpsAcc + dt
+            if fpsAcc >= 0.5 then
+                local fps = math.floor(fpsFrames / fpsAcc + 0.5)
+                fpsVal.Text = tostring(fps)
+                fpsFrames = 0
+                fpsAcc = 0
+            end
+        end)
+
+        wx.Activated:Connect(function()
+            setDoorsFpsBoost(false)
+            if doorsFpsConn then
+                pcall(function() doorsFpsConn:Disconnect() end)
+                doorsFpsConn = nil
+            end
+            doorsBoostWin = nil
+            win:Destroy()
+            notify("Окно бустера закрыто.", "Close")
+        end)
+
+        -- перетаскивание окна пальцем (как у панели DOORS)
+        local bDragOn = false
+        local bDragStart, bStartPos
+        win.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+                bDragOn = true
+                bDragStart = input.Position
+                bStartPos = win.Position
+            end
+        end)
+        win.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+                bDragOn = false
+            end
+        end)
+        local bDragConn = UIS.InputChanged:Connect(function(input)
+            if bDragOn and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
+                local delta = input.Position - bDragStart
+                win.Position = UDim2.new(bStartPos.X.Scale, bStartPos.X.Offset + delta.X, bStartPos.Y.Scale, bStartPos.Y.Offset + delta.Y)
+            end
+        end)
+        win.Destroying:Connect(function()
+            pcall(function() bDragConn:Disconnect() end)
+        end)
+
+        doorsBoostWin = win
+        notify("FPS Бустер открыт — тумблер внутри.", "Good")
+    end
+
+    -- карточка функции: название + i + кнопка
+    local function addFuncCard(order, title, help, act)
+        local card = Instance.new("Frame")
+        card.Size = UDim2.new(1, -6, 0, 56)
+        card.BackgroundColor3 = Color3.fromRGB(16, 11, 6)
+        card.BackgroundTransparency = 0.12
+        card.BorderSizePixel = 0
+        card.ZIndex = 903
+        card.LayoutOrder = order
+        card.Parent = funcsScroll
+        local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(0, 10); fc.Parent = card
+        local fs = Instance.new("UIStroke"); fs.Color = DOORS_GOLD; fs.Thickness = 1; fs.Transparency = 0.55; fs.Parent = card
+
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1, -110, 0, 16)
+        lbl.Position = UDim2.new(0, 10, 0, 7)
+        lbl.BackgroundTransparency = 1
+        lbl.Font = Enum.Font.GothamSemibold
+        lbl.TextSize = 13
+        lbl.TextColor3 = COLORS.Text
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.TextTruncate = Enum.TextTruncate.AtEnd
+        lbl.Text = title
+        lbl.ZIndex = 904
+        lbl.Parent = card
+
+        local ib = Instance.new("TextButton")
+        ib.Size = UDim2.new(0, 20, 0, 20)
+        ib.Position = UDim2.new(1, -28, 0, 4)
+        ib.BackgroundTransparency = 1
+        ib.Font = Enum.Font.GothamBold
+        ib.TextSize = 12
+        ib.TextColor3 = DOORS_GOLD
+        ib.Text = "i"
+        ib.AutoButtonColor = false
+        ib.ZIndex = 904
+        ib.Parent = card
+        ib.Activated:Connect(function()
+            notify(help, "Warn")
+        end)
+
+        local ab = Instance.new("TextButton")
+        ab.Size = UDim2.new(0, 96, 0, 24)
+        ab.Position = UDim2.new(0, 10, 1, -30)
+        ab.BackgroundColor3 = Color3.fromRGB(48, 34, 14)
+        ab.BorderSizePixel = 0
+        ab.Font = Enum.Font.GothamBold
+        ab.TextSize = 11
+        ab.TextColor3 = DOORS_GOLD
+        ab.Text = "ОТКРЫТЬ"
+        ab.AutoButtonColor = false
+        ab.ZIndex = 904
+        ab.Parent = card
+        local fac = Instance.new("UICorner"); fac.CornerRadius = UDim.new(0, 6); fac.Parent = ab
+        ab.Activated:Connect(act)
+    end
+
+    addFuncCard(1, "🔥 FPS Boost", "FPS БУСТЕР: гасит тени, туман, пост-эффекты, частицы и текстуры дальних комнат, снимает лимит кадров и держит чистку автоматически. Кнопка открывает отдельное окно с живым счётчиком FPS и тумблером буста.", openBoosterWindow)
 
     local head = Instance.new("TextLabel")
     head.Name = "DoorsHead"
@@ -4747,7 +4909,7 @@ local function buildDoorsPanel(def)
             head.TextSize = 14 -- 5.14: заголовок в свёрнутом виде мельче
             sub.Visible = false
             sizeBtn.Visible = false
-            fpsTile.Visible = false
+            funcsScroll.Visible = false
         else
             local pw = panel:GetAttribute("DoorsPrevW")
             local ph = panel:GetAttribute("DoorsPrevH")
@@ -4760,7 +4922,7 @@ local function buildDoorsPanel(def)
             head.TextSize = 18 -- 5.14: заголовок обратно
             sub.Visible = true
             sizeBtn.Visible = true
-            fpsTile.Visible = true
+            funcsScroll.Visible = true
         end
     end)
 
@@ -5315,7 +5477,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.24 BETA loaded.")
+    print("[HUB UI] ✅ 5.25 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
