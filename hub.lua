@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.28 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.29 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.28 BETA",
+    Version = "5.29 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.28: DOORS-подскрипт СТАЛ КАК ХАБ: две колонки (слева вкладки «Функции»/«Инфо», справа функции), строки функций ПРОЗРАЧНЫЕ, тумблер у правого края, «i» открывает ОТДЕЛЬНОЕ окно описания. Добавлены НАСТРОЙКИ БУСТЕРА: радиус чистки 150/300/500 переехал туда из окна бустера, плюс параметры (лампы целиком, текстуры, материалы, мгновенная чистка новых комнат, атмосфера, чат/лист игроков, ники, аксессуары чужих персонажей, звуки). Окно FPS компактнее; буст ещё злее (аксессуары чужих, звуки, ShadowSoftness, порция чистки 120, пересборка кэша раз в 3 сек).\n" ..
+    llbl.Text = "• 5.29: ПО ФИДБЕКУ: вкладки Инфо/Функции поменяны местами, у вкладок убран фон (виден основной фон подскрипта), строка FPS Boost с тумблером и строка «Настройки бустера» убраны — теперь одна строка «🔥 FPS Бустер»: кнопка «Открыть» (окошко FPS), шестерёнка ⚙ (настройки) и «i». Радиус чистки — автоматический (кнопки 150/300/500 убраны). ГЛАВНЫЙ ФИКС: параметры бустера стояли ниже по коду, чем сканы — сканы видели nil и падали, поэтому свет не гасился; теперь конфиг объявлен до сканов и лампы/тени гасятся снова.\n" ..
+    "• 5.28: DOORS-подскрипт СТАЛ КАК ХАБ: две колонки (слева вкладки «Функции»/«Инфо», справа функции), строки функций ПРОЗРАЧНЫЕ, тумблер у правого края, «i» открывает ОТДЕЛЬНОЕ окно описания. Добавлены НАСТРОЙКИ БУСТЕРА: радиус чистки 150/300/500 переехал туда из окна бустера, плюс параметры (лампы целиком, текстуры, материалы, мгновенная чистка новых комнат, атмосфера, чат/лист игроков, ники, аксессуары чужих персонажей, звуки). Окно FPS компактнее; буст ещё злее (аксессуары чужих, звуки, ShadowSoftness, порция чистки 120, пересборка кэша раз в 3 сек).\n" ..
         "• 5.27: БУСТ СТАЛ СЕРЬЁЗНЫМ: лампы гасятся ЦЕЛИКОМ, новые комнаты чистятся МГНОВЕННО в момент загрузки (просадки при открытии дверей уходят; сами комнаты создаёт сервер — заранее их получить нельзя), погашены атмосфера и облака; в окне бустера кнопки радиуса чистки 150/300/500.\n" ..
         "• 5.26: Кнопка функции в карточке DOORS теперь называется «Включить» и стоит под «i» (справа). Нажатие открывает второе окно с бустером.\n" ..
         "• 5.25: ДОРС-окно стало МЕНЮ ФУНКЦИЙ: карточки «название + i + кнопка» как в основном хабе. Кнопка FPS Boost открывает ОТДЕЛЬНОЕ окно-бустер (перетаскивается) с живым счётчиком FPS и тумблером буста; счётчик переехал из панели.\n" ..
@@ -4242,6 +4243,21 @@ local doorsBoostCullRun = false
 local doorsBoostCullTouched = {}
 local doorsBoostCullCache = {}
 
+-- 5.29: параметры бустера. ВАЖНО: объявлены ДО doorsBoostScan/doorsBoostDeepScan —
+-- в 5.28 конфиг стоял ниже по коду, сканы видели nil и падали (свет не гасился).
+local doorsBoostCfg = {
+    cullR = 300,         -- радиус чистки дальних комнат (авто, без кнопок)
+    lampOff = true,      -- гасить лампы целиком
+    texOff = true,       -- чистить текстуры и декали
+    matOff = true,       -- упрощать материалы
+    liveClean = true,    -- мгновенная чистка новых комнат
+    atmOff = true,       -- атмосфера и облака
+    coreguiOff = true,   -- отключать чат/лист игроков/эмоции
+    namesOff = true,     -- прятать ники игроков
+    charSimplify = true, -- прятать аксессуары чужих персонажей
+    soundOff = false,    -- глушить звуки мира
+}
+
 --=== 5.18: НАСТОЯЩИЙ FPS BOOST (DOORS) ==================================
 -- Гасим всё, что жрёт кадры: тени, туман, пост-эффекты, частицы, декорации.
 -- Всё сохраняется и возвращается при выключении. Новые эффекты глушатся сами.
@@ -4368,19 +4384,6 @@ local function doorsBoostDeepScan()
 end
 
 -- 5.20: БЕСКОНЕЧНАЯ СИЛА — кулинг по дистанции: далёкие детали не рисуются вообще
--- 5.28: параметры бустера (управляются из окна «Настройки бустера» в DOORS)
-local doorsBoostCfg = {
-    cullR = 300,         -- радиус чистки дальних комнат (ступени)
-    lampOff = true,      -- гасить лампы целиком
-    texOff = true,       -- чистить текстуры и декали
-    matOff = true,       -- упрощать материалы
-    liveClean = true,    -- мгновенная чистка новых комнат
-    atmOff = true,       -- атмосфера и облака
-    coreguiOff = true,   -- отключать чат/лист игроков/эмоции
-    namesOff = true,     -- прятать ники игроков
-    charSimplify = true, -- прятать аксессуары чужих персонажей
-    soundOff = false,    -- глушить звуки мира
-}
 local function doorsBoostCullRebuild()
     local list = {}
     for _, obj in ipairs(workspace:GetDescendants()) do
@@ -4809,12 +4812,16 @@ local function buildDoorsPanel(def)
             pcall(function()
                 if tn == name then
                     bb.BackgroundColor3 = Color3.fromRGB(48, 34, 14)
-                    bb.BackgroundTransparency = 0.1
+                    bb.BackgroundTransparency = 1 -- 5.29: фон вкладок убран — виден основной фон подскрипта
                     bb.TextColor3 = DOORS_GOLD
                 else
                     bb.BackgroundColor3 = Color3.fromRGB(48, 34, 14)
-                    bb.BackgroundTransparency = 1
+                    bb.BackgroundTransparency = 1 -- 5.29
                     bb.TextColor3 = COLORS.TextDim
+                end
+                local tst = bb:FindFirstChildOfClass("UIStroke")
+                if tst then
+                    tst.Transparency = (tn == name) and 0.15 or 0.6 -- 5.29: активная вкладка подсвечена рамкой
                 end
             end)
         end
@@ -4840,18 +4847,18 @@ local function buildDoorsPanel(def)
             selectTab(name)
         end)
     end
-    addTabBtn(1, "funcs", "Функции")
-    addTabBtn(2, "info", "Инфо")
+    addTabBtn(1, "info", "Инфо") -- 5.29: поменяны местами
+    addTabBtn(2, "funcs", "Функции") -- 5.29
     selectTab("funcs")
 
     infoText.Text = [[🚪 GLUH • DOORS — подскрипт Отеля (LSPLASH)
 
-Структура как в основном хабе: слева вкладки, справа функции. Тумблер у правого края включает функцию, «i» открывает описание отдельным окном.
+Структура как в основном хабе: слева вкладки (без фона — виден настоящий фон Отеля), справа функции. «Открыть» — окошко FPS, ⚙ — параметры буста, «i» — описание отдельным окном.
 
 ФУНКЦИИ:
-• 🔥 FPS Boost — главный бустер: гасит лампы и тени, туман, пост-эффекты, частицы, чистит текстуры и материалы дальних комнат, мгновенно глушит эффекты новых комнат, снимает лимит кадров.
-• 📊 Окошко FPS — компактное окно с живым счётчиком кадров и тумблером буста.
-• ⚙ Настройки бустера — параметры буста: радиус чистки, лампы, текстуры, материалы, новые комнаты, атмосфера, чат/лист игроков, ники, аксессуары чужих, звуки.
+• 🔥 FPS Бустер — гасит лампы и тени, туман, пост-эффекты, частицы, чистит текстуры и материалы дальних комнат, мгновенно глушит эффекты новых комнат, прячет ники и аксессуары чужих игроков, снимает лимит кадров. Тумблер включения — в окошке FPS (кнопка «Открыть»), все параметры — под шестерёнкой ⚙.
+
+Радиус чистки дальних комнат работает автоматически. Отель станет темнее — это нормально, включи Fullbright в основных функциях хаба.
 
 Фото Отеля настоящие и обновляются автоматически. Работает во всех местах DOORS: лобби, Отель, Шахты.
 
@@ -5255,81 +5262,6 @@ Developer: Vibe Code (Mistral AI)]]
             syncP()
         end
 
-        -- 5.28: радиус чистки переехал сюда из окна бустера
-        local radRow = Instance.new("Frame")
-        radRow.Size = UDim2.new(1, -6, 0, 58)
-        radRow.BackgroundTransparency = 1
-        radRow.BorderSizePixel = 0
-        radRow.ZIndex = 912
-        radRow.LayoutOrder = setOrder
-        setOrder = setOrder + 1
-        radRow.Parent = body
-        local radL = Instance.new("TextLabel")
-        radL.Size = UDim2.new(1, -30, 0, 26)
-        radL.Position = UDim2.new(0, 4, 0, 0)
-        radL.BackgroundTransparency = 1
-        radL.Font = Enum.Font.Gotham
-        radL.TextSize = 12
-        radL.TextColor3 = COLORS.Text
-        radL.TextXAlignment = Enum.TextXAlignment.Left
-        radL.Text = "Радиус чистки дальних комнат"
-        radL.ZIndex = 913
-        radL.Parent = radRow
-        local radI = Instance.new("TextButton")
-        radI.Size = UDim2.new(0, 20, 0, 20)
-        radI.Position = UDim2.new(1, -24, 0, 3)
-        radI.BackgroundTransparency = 1
-        radI.Font = Enum.Font.GothamBold
-        radI.TextSize = 12
-        radI.TextColor3 = DOORS_GOLD
-        radI.Text = "i"
-        radI.AutoButtonColor = false
-        radI.ZIndex = 913
-        radI.Parent = radRow
-        radI.Activated:Connect(function()
-            openDoorsHelp("Радиус чистки дальних комнат", "Дальние комнаты перестают рисоваться (становятся прозрачными только для тебя) и почти не тратят кадры. 150 — чистится самое близкое окружение, 300 — стандарт, 500 — максимум скорости, но далёкие комнаты исчезают раньше.")
-        end)
-        local radBtns = {}
-        local function setRad(r)
-            doorsBoostCfg.cullR = r
-            for rr, bb2 in pairs(radBtns) do
-                pcall(function()
-                    if rr == r then
-                        bb2.BackgroundColor3 = COLORS.Good
-                        bb2.TextColor3 = Color3.fromRGB(10, 30, 20)
-                    else
-                        bb2.BackgroundColor3 = Color3.fromRGB(48, 34, 14)
-                        bb2.TextColor3 = DOORS_GOLD
-                    end
-                end)
-            end
-            if doorsBoostOn then
-                tSpawn(doorsBoostCullRebuild)
-            end
-        end
-        local rads = { 150, 300, 500 }
-        for idx = 1, #rads do
-            local rb = Instance.new("TextButton")
-            rb.Size = UDim2.new(0, 56, 0, 24)
-            rb.Position = UDim2.new(0, 4 + (idx - 1) * 64, 0, 30)
-            rb.BackgroundColor3 = Color3.fromRGB(48, 34, 14)
-            rb.BorderSizePixel = 0
-            rb.Font = Enum.Font.GothamBold
-            rb.TextSize = 11
-            rb.TextColor3 = DOORS_GOLD
-            rb.Text = tostring(rads[idx])
-            rb.AutoButtonColor = false
-            rb.ZIndex = 913
-            rb.Parent = radRow
-            local rbc = Instance.new("UICorner"); rbc.CornerRadius = UDim.new(0, 6); rbc.Parent = rb
-            radBtns[rads[idx]] = rb
-            rb.Activated:Connect(function()
-                setRad(rads[idx])
-                notify("Радиус чистки: " .. tostring(rads[idx]) .. " ступеней.", "Good")
-            end)
-        end
-        setRad(doorsBoostCfg.cullR or 300)
-
         addSet("Гасить лампы целиком", "Лампы и свет полностью выключаются — главный пожиратель FPS в Отеле. Отель станет темнее: это нормально. Хочешь яркость — включи Fullbright в основных функциях хаба.", "lampOff")
         addSet("Чистить текстуры и декали", "Декали, наклейки и текстуры мешей делаются невидимыми — меньше работы для видеокарты.", "texOff")
         addSet("Упрощать материалы", "Все материалы переводятся на дешёвый гладкий пластик, отражения убираются — заметный прирост FPS.", "matOff")
@@ -5416,71 +5348,47 @@ Developer: Vibe Code (Mistral AI)]]
             openDoorsHelp(title, help)
         end)
 
-        if kind == "toggle" then
-            local pill = Instance.new("TextButton")
-            pill.Size = UDim2.new(0, 44, 0, 22)
-            pill.Position = UDim2.new(1, -10, 0.5, 0)
-            pill.AnchorPoint = Vector2.new(1, 0.5)
-            pill.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
-            pill.Text = ""
-            pill.AutoButtonColor = false
-            pill.ZIndex = 903
-            pill.Parent = card
-            local pc = Instance.new("UICorner"); pc.CornerRadius = UDim.new(1, 0); pc.Parent = pill
-            local knob = Instance.new("Frame")
-            knob.Size = UDim2.new(0, 16, 0, 16)
-            knob.Position = UDim2.new(0, 3, 0.5, 0)
-            knob.AnchorPoint = Vector2.new(0, 0.5)
-            knob.BackgroundColor3 = Color3.fromRGB(120, 140, 165)
-            knob.ZIndex = 904
-            knob.Parent = pill
-            local kc = Instance.new("UICorner"); kc.CornerRadius = UDim.new(1, 0); kc.Parent = knob
-            local function syncT()
-                if doorsBoostOn then
-                    pill.BackgroundColor3 = Color3.fromRGB(80, 230, 160)
-                    knob.Position = UDim2.new(0, 25, 0.5, 0)
-                    knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-                else
-                    pill.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
-                    knob.Position = UDim2.new(0, 3, 0.5, 0)
-                    knob.BackgroundColor3 = Color3.fromRGB(120, 140, 165)
-                end
-            end
-            syncT()
-            pill.Activated:Connect(function()
-                setDoorsFpsBoost(not doorsBoostOn)
-                syncT()
+        if kind == "boost" then
+            -- 5.29: шестерёнка настроек — левее кнопки «Открыть» (как ⚙ в основном хабе)
+            local gb = Instance.new("TextButton")
+            gb.Size = UDim2.new(0, 30, 0, 26)
+            gb.Position = UDim2.new(1, -106, 0.5, 0)
+            gb.AnchorPoint = Vector2.new(1, 0.5)
+            gb.BackgroundColor3 = Color3.fromRGB(40, 30, 16)
+            gb.Font = Enum.Font.GothamBold
+            gb.TextSize = 14
+            gb.TextColor3 = DOORS_GOLD
+            gb.Text = "⚙"
+            gb.AutoButtonColor = false
+            gb.ZIndex = 903
+            gb.Parent = card
+            local gbc = Instance.new("UICorner"); gbc.CornerRadius = UDim.new(0, 8); gbc.Parent = gb
+            gb.Activated:Connect(function()
+                pcall(openSettingsWindow)
             end)
-            tSpawn(function()
-                while card.Parent do
-                    tWait(0.5)
-                    if not card.Parent then break end
-                    pcall(syncT)
-                end
-            end)
-        else
-            local ab = Instance.new("TextButton")
-            ab.Size = UDim2.new(0, 92, 0, 26)
-            ab.Position = UDim2.new(1, -10, 0.5, 0)
-            ab.AnchorPoint = Vector2.new(1, 0.5)
-            ab.BackgroundColor3 = DOORS_GOLD
-            ab.Font = Enum.Font.GothamBold
-            ab.TextSize = 12
-            ab.TextColor3 = Color3.fromRGB(30, 22, 10)
-            ab.Text = "Открыть"
-            ab.AutoButtonColor = false
-            ab.ZIndex = 903
-            ab.Parent = card
-            local ac = Instance.new("UICorner"); ac.CornerRadius = UDim.new(0, 8); ac.Parent = ab
-            ab.Activated:Connect(function()
-                if act then pcall(act) end
-            end)
+            ib.Position = UDim2.new(1, -140, 0.5, 0) -- 5.29: «i» левее шестерёнки
+            lbl.Size = UDim2.new(1, -176, 1, 0) -- 5.29: текст уже, чтобы не залезал под кнопки
         end
+        local ab = Instance.new("TextButton")
+        ab.Size = UDim2.new(0, 92, 0, 26)
+        ab.Position = UDim2.new(1, -10, 0.5, 0)
+        ab.AnchorPoint = Vector2.new(1, 0.5)
+        ab.BackgroundColor3 = DOORS_GOLD
+        ab.Font = Enum.Font.GothamBold
+        ab.TextSize = 12
+        ab.TextColor3 = Color3.fromRGB(30, 22, 10)
+        ab.Text = "Открыть"
+        ab.AutoButtonColor = false
+        ab.ZIndex = 903
+        ab.Parent = card
+        local ac = Instance.new("UICorner"); ac.CornerRadius = UDim.new(0, 8); ac.Parent = ab
+        ab.Activated:Connect(function()
+            if act then pcall(act) end
+        end)
     end
 
-    addFuncRow(1, "🔥 FPS Boost", "FPS БУСТЕР: гасит лампы и тени, чистит пост-эффекты и частицы, упрощает текстуры и материалы, прячет ники и аксессуары чужих игроков, глушит звуки, мгновенно обрабатывает новые комнаты, снимает лимит кадров. Тумблер включает и выключает буст. Все параметры — в «Настройках бустера».", "toggle")
-    addFuncRow(2, "📊 Окошко FPS", "Живой счётчик: показывает настоящий FPS прямо сейчас. Кнопка открывает компактное окошко.", "button", openBoosterWindow)
-    addFuncRow(3, "⚙ Настройки бустера", "Параметры, по которым бустер работает: лампы, текстуры, материалы, чистка новых комнат, атмосфера, системные окна, ники, аксессуары, звуки и радиус чистки. Каждое применяется мгновенно.", "button", openSettingsWindow)
+    -- 5.29: ОДНА строка функции — тумблер-строка и отдельная строка настроек убраны
+    addFuncRow(1, "🔥 FPS Бустер", "FPS БУСТЕР: гасит лампы и тени, туман, пост-эффекты, частицы, чистит текстуры и материалы дальних комнат, мгновенно глушит эффекты новых комнат, прячет ники и аксессуары чужих игроков, снимает лимит кадров. «Открыть» — окошко FPS с живым счётчиком и тумблером буста. ⚙ — параметры буста. «i» — это описание.", "boost", openBoosterWindow)
     local head = Instance.new("TextLabel")
     head.Name = "DoorsHead"
     head.Size = UDim2.new(1, -60, 0, 26)
@@ -6165,7 +6073,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.28 BETA loaded.")
+    print("[HUB UI] ✅ 5.29 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
