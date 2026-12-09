@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.16 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.17 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.16 BETA",
+    Version = "5.17 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.16: Окно DOORS: фото Отеля грузятся СРАЗУ — предзагрузка идёт сразу при запуске хаба, а не при открытии окна; кнопка размера «[ ]» получила 4-й режим — ВО ВЕСЬ ЭКРАН (как у хаба).\n" ..
+    llbl.Text = "• 5.17: Порядок масштабирования окна DOORS: нормальный → больше → во весь экран → снова нормальный (лишняя ступень 440×360 убрана).\n" ..
+        "• 5.16: Окно DOORS: фото Отеля грузятся СРАЗУ — предзагрузка идёт сразу при запуске хаба, а не при открытии окна; кнопка размера «[ ]» получила 4-й режим — ВО ВЕСЬ ЭКРАН (как у хаба).\n" ..
         "• 5.15: ИСПРАВЛЕН ЗАПУСК хаба: в 5.14 в тексте списка изменений была синтаксическая ошибка (не закрытая строка) — из-неё скрипт вообще не запускался. Все правки 5.14 на месте.\n" ..
         "• 5.14: Окно DOORS: убрана карточка «Функции — скоро» — видно только фото Отеля; в свёрнутом виде кнопка «—» встаёт ровно рядом с крестом (без сдвига), заголовок мельче; фото-цикл 12 сек работает.\n" ..
         "• 5.13: Окно DOORS: ПОЧИНЕН фото-цикл — фото Отеля снова сменяются каждые 12 сек (каждое фото теперь свой файл — старый способ кэшировал одну картинку); добавлена кнопка СВЁРТЫВАНИЯ «—» как в хабе (окно складывается в узкую полоску, повторный тап разворачивает).\n" ..
@@ -4329,11 +4330,10 @@ local function buildDoorsPanel(def)
     xbtn.Parent = panel
     local xbc = Instance.new("UICorner"); xbc.CornerRadius = UDim.new(0, 8); xbc.Parent = xbtn
     -- 5.12: кнопка РАЗМЕРА как в хабе — циклически меняет размер окна
-    -- 5.16: последний размер в цикле — ВО ВЕСЬ ЭКРАН (как у хаба)
+    -- 5.17: порядок — нормальный -> БОЛЬШЕ -> ВО ВЕСЬ ЭКРАН -> снова нормальный
     local doorsSizes = {
         { s = UDim2.new(0, 520, 0, 420), full = false },
         { s = UDim2.new(0, 640, 0, 500), full = false },
-        { s = UDim2.new(0, 440, 0, 360), full = false },
         { s = UDim2.new(1, 0, 1, 0), full = true },
     }
     local doorsSizeIdx = 1
@@ -4943,4 +4943,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.16 BETA loaded.")
+print("[HUB UI] ✅ 5.17 BETA loaded.")
