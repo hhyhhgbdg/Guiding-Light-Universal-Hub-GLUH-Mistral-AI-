@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.20 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.21 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.20 BETA",
+    Version = "5.21 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.20: БЕСКОНЕЧНАЯ СИЛА буста: далёкие комнаты (дальше 300 ступней) больше НЕ РИСУЮТСЯ вообще (автоматически возвращаются при подходе), тени всех деталей отключены, надписи игроков скрыты, чат/список игроков/эмоции выключены, сетевая интерполяция отключена. Всё возвращается при выключении.\n" ..
+    llbl.Text = "• 5.21: Кулинг дальних комнат стал в разы ЛЕГЧЕ (позиции кэшируются, пересборка раз в 5 сек, проверка раз в 1 сек) — убраны возможные подвисания хаба при включённом бусте. Ошибка в логе DOORS (PlayerHandlerLobby) — сбой самого DOORS, не хаба.\n" ..
+        "• 5.20: БЕСКОНЕЧНАЯ СИЛА буста: далёкие комнаты (дальше 300 ступней) больше НЕ РИСУЮТСЯ вообще (автоматически возвращаются при подходе), тени всех деталей отключены, надписи игроков скрыты, чат/список игроков/эмоции выключены, сетевая интерполяция отключена. Всё возвращается при выключении.\n" ..
         "• 5.19: FPS Boost в DOORS СТАЛ МАКСИМАЛЬНЫМ: дополнительно гасятся ВСЕ текстуры и наклейки, текстуры мешей срезаются, материалы всех деталей переводятся на дешёвый гладкий пластик, отражения и тени деталей отключаются, качество в настройках игры зажимается на минимум. Всё возвращается при выключении.\n" ..
         "• 5.18: FPS BOOST В DOORS: в окне появилась плитка НАСТОЯЩЕГО FPS (живой счётчик) и тумблер буста — гасятся тени, туман, пост-эффекты, частицы и декорации, снимается лимит кадров, новые эффекты глушатся автоматически; выключение возвращает всё обратно.\n" ..
         "• 5.17: Порядок масштабирования окна DOORS: нормальный → больше → во весь экран → снова нормальный (лишняя ступень 440×360 убрана).\n" ..
@@ -4316,7 +4317,13 @@ local function doorsBoostCullRebuild()
     local list = {}
     for _, obj in ipairs(workspace:GetDescendants()) do
         if obj:IsA("BasePart") then
-            table.insert(list, obj)
+            local okP, pos = pcall(function() return obj.Position end)
+            if okP then
+                table.insert(list, { o = obj, pos = pos })
+            end
+        end
+        if #list % 400 == 0 then
+            tWait(0.02)
         end
     end
     doorsBoostCullCache = list
@@ -4328,21 +4335,22 @@ local function doorsBoostCullTick()
         if not cam then return end
         local cp = cam.CFrame.Position
         local myChar = Players.LocalPlayer and Players.LocalPlayer.Character
-        for _, obj in ipairs(doorsBoostCullCache) do
+        for _, it in ipairs(doorsBoostCullCache) do
             if not doorsBoostOn then return end
-            local d = (obj.Position - cp).Magnitude
-            local touched = doorsBoostCullTouched[obj]
+            -- 5.21: позиция из кэша — не читаем свойство на каждом тике
+            local d = (it.pos - cp).Magnitude
+            local touched = doorsBoostCullTouched[it.o]
             if d > doorsBoostCullR and not touched then
-                if not myChar or not obj:IsDescendantOf(myChar) then
-                    local cur = obj.LocalTransparencyModifier
+                if not myChar or not it.o:IsDescendantOf(myChar) then
+                    local cur = it.o.LocalTransparencyModifier
                     if cur == 0 then
-                        obj.LocalTransparencyModifier = 1
-                        doorsBoostCullTouched[obj] = true
+                        it.o.LocalTransparencyModifier = 1
+                        doorsBoostCullTouched[it.o] = true
                     end
                 end
             elseif d < doorsBoostCullR - 40 and touched then
-                obj.LocalTransparencyModifier = 0
-                doorsBoostCullTouched[obj] = nil
+                it.o.LocalTransparencyModifier = 0
+                doorsBoostCullTouched[it.o] = nil
             end
         end
     end)
@@ -4395,11 +4403,12 @@ local function setDoorsFpsBoost(on)
         doorsBoostCullRun = true
         tSpawn(function()
             while doorsBoostCullRun do
+                -- 5.21: пересборка кэша раз в 5 сек (лёгкий режим)
                 doorsBoostCullRebuild()
                 local t0 = 0
-                while doorsBoostCullRun and t0 < 2 do
-                    tWait(0.5)
-                    t0 = t0 + 0.5
+                while doorsBoostCullRun and t0 < 5 do
+                    tWait(1)
+                    t0 = t0 + 1
                     if doorsBoostCullRun then
                         doorsBoostCullTick()
                     end
@@ -5264,4 +5273,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.20 BETA loaded.")
+print("[HUB UI] ✅ 5.21 BETA loaded.")
