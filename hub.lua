@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.19 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.20 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.19 BETA",
+    Version = "5.20 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.19: FPS Boost в DOORS СТАЛ МАКСИМАЛЬНЫМ: дополнительно гасятся ВСЕ текстуры и наклейки, текстуры мешей срезаются, материалы всех деталей переводятся на дешёвый гладкий пластик, отражения и тени деталей отключаются, качество в настройках игры зажимается на минимум. Всё возвращается при выключении.\n" ..
+    llbl.Text = "• 5.20: БЕСКОНЕЧНАЯ СИЛА буста: далёкие комнаты (дальше 300 ступней) больше НЕ РИСУЮТСЯ вообще (автоматически возвращаются при подходе), тени всех деталей отключены, надписи игроков скрыты, чат/список игроков/эмоции выключены, сетевая интерполяция отключена. Всё возвращается при выключении.\n" ..
+        "• 5.19: FPS Boost в DOORS СТАЛ МАКСИМАЛЬНЫМ: дополнительно гасятся ВСЕ текстуры и наклейки, текстуры мешей срезаются, материалы всех деталей переводятся на дешёвый гладкий пластик, отражения и тени деталей отключаются, качество в настройках игры зажимается на минимум. Всё возвращается при выключении.\n" ..
         "• 5.18: FPS BOOST В DOORS: в окне появилась плитка НАСТОЯЩЕГО FPS (живой счётчик) и тумблер буста — гасятся тени, туман, пост-эффекты, частицы и декорации, снимается лимит кадров, новые эффекты глушатся автоматически; выключение возвращает всё обратно.\n" ..
         "• 5.17: Порядок масштабирования окна DOORS: нормальный → больше → во весь экран → снова нормальный (лишняя ступень 440×360 убрана).\n" ..
         "• 5.16: Окно DOORS: фото Отеля грузятся СРАЗУ — предзагрузка идёт сразу при запуске хаба, а не при открытии окна; кнопка размера «[ ]» получила 4-й режим — ВО ВЕСЬ ЭКРАН (как у хаба).\n" ..
@@ -4208,6 +4209,9 @@ local doorsFpsConn = nil
 local doorsBoostOn = false
 local doorsBoostBackup = {}
 local doorsBoostWatchRun = false
+local doorsBoostCullRun = false
+local doorsBoostCullTouched = {}
+local doorsBoostCullCache = {}
 
 --=== 5.18: НАСТОЯЩИЙ FPS BOOST (DOORS) ==================================
 -- Гасим всё, что жрёт кадры: тени, туман, пост-эффекты, частицы, декорации.
@@ -4281,9 +4285,64 @@ local function doorsBoostDeepScan()
                     table.insert(doorsBoostBackup, { o = obj, p = "Reflectance", v = refl })
                     pcall(function() obj.Reflectance = 0 end)
                 end
+                local ok4, cs2 = pcall(function() return obj.CastShadow end)
+                if ok4 and cs2 then
+                    table.insert(doorsBoostBackup, { o = obj, p = "CastShadow", v = true })
+                    pcall(function() obj.CastShadow = false end)
+                end
+            elseif cn == "Humanoid" then
+                local ok5, dd = pcall(function() return obj.DisplayDistanceType end)
+                if ok5 and dd ~= Enum.HumanoidDisplayDistanceType.None then
+                    table.insert(doorsBoostBackup, { o = obj, p = "DisplayDistanceType", v = dd })
+                    pcall(function() obj.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None end)
+                end
+            elseif obj:IsA("BasePart") then
+                local ok6, cs3 = pcall(function() return obj.CastShadow end)
+                if ok6 and cs3 then
+                    table.insert(doorsBoostBackup, { o = obj, p = "CastShadow", v = true })
+                    pcall(function() obj.CastShadow = false end)
+                end
             end
             if i % 200 == 0 then
                 tWait(0.03)
+            end
+        end
+    end)
+end
+
+-- 5.20: БЕСКОНЕЧНАЯ СИЛА — кулинг по дистанции: далёкие детали не рисуются вообще
+local doorsBoostCullR = 300
+local function doorsBoostCullRebuild()
+    local list = {}
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("BasePart") then
+            table.insert(list, obj)
+        end
+    end
+    doorsBoostCullCache = list
+end
+
+local function doorsBoostCullTick()
+    pcall(function()
+        local cam = workspace.CurrentCamera
+        if not cam then return end
+        local cp = cam.CFrame.Position
+        local myChar = Players.LocalPlayer and Players.LocalPlayer.Character
+        for _, obj in ipairs(doorsBoostCullCache) do
+            if not doorsBoostOn then return end
+            local d = (obj.Position - cp).Magnitude
+            local touched = doorsBoostCullTouched[obj]
+            if d > doorsBoostCullR and not touched then
+                if not myChar or not obj:IsDescendantOf(myChar) then
+                    local cur = obj.LocalTransparencyModifier
+                    if cur == 0 then
+                        obj.LocalTransparencyModifier = 1
+                        doorsBoostCullTouched[obj] = true
+                    end
+                end
+            elseif d < doorsBoostCullR - 40 and touched then
+                obj.LocalTransparencyModifier = 0
+                doorsBoostCullTouched[obj] = nil
             end
         end
     end)
@@ -4320,7 +4379,33 @@ local function setDoorsFpsBoost(on)
         end
         doorsBoostScan()
         doorsBoostDeepScan()
+        pcall(function()
+            local StarterGui = game:GetService("StarterGui")
+            for _, ct in ipairs({ Enum.CoreGuiType.Chat, Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.EmotesMenu }) do
+                local okC, curC = pcall(function() return StarterGui:GetCoreGuiEnabled(ct) end)
+                if okC then
+                    table.insert(doorsBoostBackup, { o = ct, p = "__coregui", v = curC })
+                    pcall(function() StarterGui:SetCoreGuiEnabled(ct, false) end)
+                end
+            end
+        end)
+        boostBackupSet(workspace, "InterpolationThrottling")
+        pcall(function() workspace.InterpolationThrottling = Enum.InterpolationThrottlingMode.Disabled end)
         doorsBoostWatchRun = true
+        doorsBoostCullRun = true
+        tSpawn(function()
+            while doorsBoostCullRun do
+                doorsBoostCullRebuild()
+                local t0 = 0
+                while doorsBoostCullRun and t0 < 2 do
+                    tWait(0.5)
+                    t0 = t0 + 0.5
+                    if doorsBoostCullRun then
+                        doorsBoostCullTick()
+                    end
+                end
+            end
+        end)
         tSpawn(function()
             while doorsBoostWatchRun do
                 tWait(2)
@@ -4333,8 +4418,20 @@ local function setDoorsFpsBoost(on)
         notify("DOORS FPS Boost ВКЛ: тени, туман, эффекты и частицы погашены.", "Good")
     else
         doorsBoostWatchRun = false
+        doorsBoostCullRun = false
+        for obj, _ in pairs(doorsBoostCullTouched) do
+            pcall(function() obj.LocalTransparencyModifier = 0 end)
+        end
+        doorsBoostCullTouched = {}
+        doorsBoostCullCache = {}
         for _, b in ipairs(doorsBoostBackup) do
-            pcall(function() b.o[b.p] = b.v end)
+            if b.p == "__coregui" then
+                pcall(function()
+                    game:GetService("StarterGui"):SetCoreGuiEnabled(b.o, b.v)
+                end)
+            else
+                pcall(function() b.o[b.p] = b.v end)
+            end
         end
         doorsBoostBackup = {}
         notify("DOORS FPS Boost ВЫКЛ: настройки графики возвращены.", "Warn")
@@ -5167,4 +5264,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.19 BETA loaded.")
+print("[HUB UI] ✅ 5.20 BETA loaded.")
