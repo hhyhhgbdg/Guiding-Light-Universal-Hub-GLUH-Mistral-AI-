@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.23 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.24 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.23 BETA",
+    Version = "5.24 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.23: ГЛАВНЫЙ ФИКС: найдена причина «хаб не запускается» — это лимит Luau: 200 регистров на весь скрипт (у нас было 243 переменных). Секции «Игры/DOORS» и resize вынесены в do..end, состояния функций собраны в таблицы — теперь ~175 из 200, запас на будущие функции.\n" ..
+    llbl.Text = "• 5.24: ИСПРАВЛЕНО: плитка DOORS теперь работает во ВСЕХ местах игры — лобби, Отель, Шахты и будущие этажи (проверка переведена на GameId вселенной DOORS — 2440500124, а не только PlaceId лобби).\n" ..
+        "• 5.23: ГЛАВНЫЙ ФИКС: найдена причина «хаб не запускается» — это лимит Luau: 200 регистров на весь скрипт (у нас было 243 переменных). Секции «Игры/DOORS» и resize вынесены в do..end, состояния функций собраны в таблицы — теперь ~175 из 200, запас на будущие функции.\n" ..
         "• 5.22: ДИАГНОСТИКА ЗАПУСКА: если хаб не открывается — точный текст ошибки показывается уведомлением, печатается в консоль и КОПИРУЕТСЯ в буфер обмена (пришли его разработчику). Шаги загрузчика защищены от падений.\n" ..
         "• 5.21: Кулинг дальних комнат стал в разы ЛЕГЧЕ (позиции кэшируются, пересборка раз в 5 сек, проверка раз в 1 сек) — убраны возможные подвисания хаба при включённом бусте. Ошибка в логе DOORS (PlayerHandlerLobby) — сбой самого DOORS, не хаба.\n" ..
         "• 5.20: БЕСКОНЕЧНАЯ СИЛА буста: далёкие комнаты (дальше 300 ступней) больше НЕ РИСУЮТСЯ вообще (автоматически возвращаются при подходе), тени всех деталей отключены, надписи игроков скрыты, чат/список игроков/эмоции выключены, сетевая интерполяция отключена. Всё возвращается при выключении.\n" ..
@@ -4166,10 +4167,17 @@ local function makeGameTile(order, def)
         end
         if not def.loaded then
             if def.loading then return end
-            if def.placeIds then
+            if def.placeIds or def.gameIds then -- 5.24: gameIds = вселенная (лобби+Отель+Шахты)
                 local okPlace = false
-                for _, pid in ipairs(def.placeIds) do
-                    if game.PlaceId == pid then okPlace = true end
+                if def.gameIds then
+                    for _, gid in ipairs(def.gameIds) do
+                        if game.GameId == gid then okPlace = true end
+                    end
+                end
+                if not okPlace and def.placeIds then
+                    for _, pid in ipairs(def.placeIds) do
+                        if game.PlaceId == pid then okPlace = true end
+                    end
                 end
                 if not okPlace then
                     notify("Это скрипт для «" .. def.title .. "» — зайди в эту игру и запусти его здесь.", "Warn")
@@ -4804,6 +4812,7 @@ local DOORS_DEF = registerGameScript{
     emoji = "🚪",
     comingSoon = false,
     placeIds = { 6516141723 },
+    gameIds = { 2440500124 }, -- 5.24: вся вселенная DOORS (лобби, Отель, Шахты...)
     load = function()
         buildDoorsPanel(DOORS_DEF)
     end,
@@ -4811,7 +4820,7 @@ local DOORS_DEF = registerGameScript{
         destroyDoorsPanel()
     end,
     icon = "rbxthumb://type=GameIcon&id=2440500124&w=150&h=150",
-    help = "Игровой скрипт для DOORS от LSPLASH (Отель и Шахты).\n\nВ разработке. Именно с DOORS-версией мы планируем настоящий FPS Boost — он переедет сюда из общих функций. Скрипт привязан к плейсу (PlaceId 6516141723): запустится только внутри DOORS.",
+    help = "Игровой скрипт для DOORS от LSPLASH (Отель и Шахты).\n\nВ разработке. Именно с DOORS-версией мы планируем настоящий FPS Boost — он переедет сюда из общих функций. Скрипт привязан к плейсу (GameId 2440500124): запустится в любом месте DOORS — лобби, Отель, Шахты.",
 }
 
 registerGameScript{
@@ -5306,7 +5315,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.23 BETA loaded.")
+    print("[HUB UI] ✅ 5.24 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
