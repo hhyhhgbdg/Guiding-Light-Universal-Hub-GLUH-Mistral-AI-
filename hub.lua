@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.25 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.26 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.25 BETA",
+    Version = "5.26 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.25: ДОРС-окно стало МЕНЮ ФУНКЦИЙ: карточки «название + i + кнопка» как в основном хабе. Кнопка FPS Boost открывает ОТДЕЛЬНОЕ окно-бустер (перетаскивается) с живым счётчиком FPS и тумблером буста; счётчик переехал из панели.\n" ..
+    llbl.Text = "• 5.26: Кнопка функции в карточке DOORS теперь называется «Включить» и стоит под «i» (справа). Нажатие открывает второе окно с бустером.\n" ..
+        "• 5.25: ДОРС-окно стало МЕНЮ ФУНКЦИЙ: карточки «название + i + кнопка» как в основном хабе. Кнопка FPS Boost открывает ОТДЕЛЬНОЕ окно-бустер (перетаскивается) с живым счётчиком FPS и тумблером буста; счётчик переехал из панели.\n" ..
         "• 5.24: ИСПРАВЛЕНО: плитка DOORS теперь работает во ВСЕХ местах игры — лобби, Отель, Шахты и будущие этажи (проверка переведена на GameId вселенной DOORS — 2440500124, а не только PlaceId лобби).\n" ..
         "• 5.23: ГЛАВНЫЙ ФИКС: найдена причина «хаб не запускается» — это лимит Luau: 200 регистров на весь скрипт (у нас было 243 переменных). Секции «Игры/DOORS» и resize вынесены в do..end, состояния функций собраны в таблицы — теперь ~175 из 200, запас на будущие функции.\n" ..
         "• 5.22: ДИАГНОСТИКА ЗАПУСКА: если хаб не открывается — точный текст ошибки показывается уведомлением, печатается в консоль и КОПИРУЕТСЯ в буфер обмена (пришли его разработчику). Шаги загрузчика защищены от падений.\n" ..
@@ -4752,7 +4753,7 @@ local function buildDoorsPanel(def)
         local fs = Instance.new("UIStroke"); fs.Color = DOORS_GOLD; fs.Thickness = 1; fs.Transparency = 0.55; fs.Parent = card
 
         local lbl = Instance.new("TextLabel")
-        lbl.Size = UDim2.new(1, -110, 0, 16)
+        lbl.Size = UDim2.new(1, -40, 0, 16)
         lbl.Position = UDim2.new(0, 10, 0, 7)
         lbl.BackgroundTransparency = 1
         lbl.Font = Enum.Font.GothamSemibold
@@ -4780,14 +4781,15 @@ local function buildDoorsPanel(def)
         end)
 
         local ab = Instance.new("TextButton")
-        ab.Size = UDim2.new(0, 96, 0, 24)
-        ab.Position = UDim2.new(0, 10, 1, -30)
+        ab.Size = UDim2.new(0, 92, 0, 24)
+        ab.Position = UDim2.new(1, -8, 0, 28) -- 5.26: под «i», у правого края
+        ab.AnchorPoint = Vector2.new(1, 0)
         ab.BackgroundColor3 = Color3.fromRGB(48, 34, 14)
         ab.BorderSizePixel = 0
         ab.Font = Enum.Font.GothamBold
         ab.TextSize = 11
         ab.TextColor3 = DOORS_GOLD
-        ab.Text = "ОТКРЫТЬ"
+        ab.Text = "Включить"
         ab.AutoButtonColor = false
         ab.ZIndex = 904
         ab.Parent = card
@@ -5477,7 +5479,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.25 BETA loaded.")
+    print("[HUB UI] ✅ 5.26 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
