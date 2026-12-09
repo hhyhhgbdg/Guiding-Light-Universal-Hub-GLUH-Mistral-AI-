@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.6 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.7 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.6 BETA",
+    Version = "5.7 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,9 +801,10 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.6: Плитка DOORS привязана к конкретному плейсу LSPLASH (PlaceId 6516141723) — когда скрипт DOORS будет готов, он запустится только внутри этой игры.\n" ..
+    llbl.Text = "• 5.7: Плитка DOORS — теперь ПЕРВАЯ (левая), на ней настоящая ОБЛОЖКА игры (иконка плейса) и НАЗВАНИЕ внизу; у запущенного скрипта на плитке метка «● ВКЛ».\n" ..
+        "• 5.6: Плитка DOORS привязана к конкретному плейсу LSPLASH (PlaceId 6516141723) — когда скрипт DOORS будет готов, он запустится только внутри этой игры.\n" ..
         "• 5.5: Вкладка «Игры»: добавлена ТРЕТЬЯ плитка (слот под будущую игру), высота плиток увеличена.\n" ..
-        "• 5.4: Плитки «Игры»: ровно 3 в ряд и прижаты к левому краю, полностью НЕПРОЗРАЧНЫЕ, пока БЕЗ текста; запущенный скрипт подсвечивается зелёной обводкой.\n" ..
+        "• 5.4: Плитки «Игры»: ровно 3 в ряд и прижаты к левому краю, полностью НЕПРОЗРАЧНЫЕ; запущенный скрипт подсвечивается зелёной обводкой.\n" ..
         "• 5.3–5.1: Плитки вместо карточек, запуск тапом, система игровых скриптов (скрипт выключен до нажатия, авто-выключение при закрытии хаба).\n" ..
         "• 5.0 BETA — ПУБЛИЧНЫЙ БЕТА-РЕЛИЗ: первая версия для реальных игроков; все функции хаба работают.\n"
     llbl.TextColor3 = COLORS.TextDim
@@ -4020,7 +4021,14 @@ local GAME_BTN_EDGE = Color3.fromRGB(255, 185, 105)
 local function setGameCardUI(def)
     local ui = gameCards[def]
     if not ui then return end
-    -- 5.4: пока плитки без текста — состояние показывает только обводка
+    -- 5.7: на плитке название игры; у запущенного — метка «● ВКЛ»
+    if ui.label then
+        if def.loaded then
+            ui.label.Text = def.title .. " · ● ВКЛ"
+        else
+            ui.label.Text = def.title
+        end
+    end
     if def.loaded then
         ui.stroke.Color = COLORS.Good
         ui.stroke.Transparency = 0
@@ -4080,7 +4088,44 @@ local function makeGameTile(order, def)
     bs.Thickness = 1
     bs.Parent = btn
 
-    gameCards[def] = { btn = btn, stroke = bs }
+    -- 5.7: обложка (настоящая иконка плейса) на всю плитку
+    local icon = Instance.new("ImageLabel")
+    icon.Name = "GameIcon"
+    icon.Size = UDim2.new(1, 0, 1, 0)
+    icon.Position = UDim2.new(0, 0, 0, 0)
+    icon.BackgroundTransparency = 1
+    icon.ScaleType = Enum.ScaleType.Crop
+    if def.icon then
+        icon.Image = def.icon
+    end
+    icon.Parent = btn
+    local ic = Instance.new("UICorner"); ic.CornerRadius = UDim.new(0, 10); ic.Parent = icon
+
+    -- 5.7: название игры внизу плитки (тёмная полупрозрачная подложка)
+    local nameWrap = Instance.new("Frame")
+    nameWrap.Name = "NameWrap"
+    nameWrap.Size = UDim2.new(1, 0, 0, 30)
+    nameWrap.Position = UDim2.new(0, 0, 1, -30)
+    nameWrap.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
+    nameWrap.BackgroundTransparency = 0.35
+    nameWrap.BorderSizePixel = 0
+    nameWrap.Parent = btn
+    local nw = Instance.new("UICorner"); nw.CornerRadius = UDim.new(0, 10); nw.Parent = nameWrap
+
+    local nameLbl = Instance.new("TextLabel")
+    nameLbl.Name = "GameName"
+    nameLbl.Size = UDim2.new(1, -8, 1, 0)
+    nameLbl.Position = UDim2.new(0, 4, 0, 0)
+    nameLbl.BackgroundTransparency = 1
+    nameLbl.Font = Enum.Font.GothamBold
+    nameLbl.TextSize = 13
+    nameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+    nameLbl.TextScaled = false
+    nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+    nameLbl.TextWrapped = true
+    nameLbl.Parent = nameWrap
+
+    gameCards[def] = { btn = btn, stroke = bs, label = nameLbl }
     setGameCardUI(def)
 
     btn.Activated:Connect(function()
@@ -4130,6 +4175,15 @@ end
 -- load = function() ... end, unload = function() ... end и место placeIds.
 
 registerGameScript{
+    title = "DOORS",
+    emoji = "🚪",
+    comingSoon = true,
+    placeIds = { 6516141723 },
+    icon = "rbxthumb://type=GameIcon&id=2440500124&w=150&h=150",
+    help = "Игровой скрипт для DOORS от LSPLASH (Отель и Шахты).\n\nВ разработке. Именно с DOORS-версией мы планируем настоящий FPS Boost — он переедет сюда из общих функций. Скрипт привязан к плейсу (PlaceId 6516141723): запустится только внутри DOORS.",
+}
+
+registerGameScript{
     title = "Super Power Tycoon",
     emoji = "💪",
     comingSoon = true,
@@ -4143,13 +4197,7 @@ registerGameScript{
     help = "Слот под третий игровой скрипт.",
 }
 
-registerGameScript{
-    title = "DOORS",
-    emoji = "🚪",
-    comingSoon = true,
-    placeIds = { 6516141723 },
-    help = "Игровой скрипт для DOORS от LSPLASH (Отель и Шахты).\n\nВ разработке. Именно с DOORS-версией мы планируем настоящий FPS Boost — он переедет сюда из общих функций. Скрипт привязан к плейсу (PlaceId 6516141723): запустится только внутри DOORS.",
-}
+
 
 -- строим карточки по реестру
 for gi, def in ipairs(gameScripts) do
@@ -4572,4 +4620,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.6 BETA loaded.")
+print("[HUB UI] ✅ 5.7 BETA loaded.")
