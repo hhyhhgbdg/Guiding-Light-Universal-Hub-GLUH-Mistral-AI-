@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.29 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.30 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.29 BETA",
+    Version = "5.30 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.29: ПО ФИДБЕКУ: вкладки Инфо/Функции поменяны местами, у вкладок убран фон (виден основной фон подскрипта), строка FPS Boost с тумблером и строка «Настройки бустера» убраны — теперь одна строка «🔥 FPS Бустер»: кнопка «Открыть» (окошко FPS), шестерёнка ⚙ (настройки) и «i». Радиус чистки — автоматический (кнопки 150/300/500 убраны). ГЛАВНЫЙ ФИКС: параметры бустера стояли ниже по коду, чем сканы — сканы видели nil и падали, поэтому свет не гасился; теперь конфиг объявлен до сканов и лампы/тени гасятся снова.\n" ..
+    llbl.Text = "• 5.30: ФИКСЫ ФИДБЕКА: кнопка «i» снова видна (пряталась за шестерёнкой ⚙); звуки Rush, Ambush и Screech больше НЕ глушатся бустером — это звуки-предупреждения об опасности (Seek и остальные звуки мира глушатся как раньше); перетаскивание окна работает и в полноэкранном режиме (теперь можно тянуть за шапку и подзаголовок); прокрутка полей функций и инфо гарантирована.\n" ..
+    "• 5.29: ПО ФИДБЕКУ: вкладки Инфо/Функции поменяны местами, у вкладок убран фон (виден основной фон подскрипта), строка FPS Boost с тумблером и строка «Настройки бустера» убраны — теперь одна строка «🔥 FPS Бустер»: кнопка «Открыть» (окошко FPS), шестерёнка ⚙ (настройки) и «i». Радиус чистки — автоматический (кнопки 150/300/500 убраны). ГЛАВНЫЙ ФИКС: параметры бустера стояли ниже по коду, чем сканы — сканы видели nil и падали, поэтому свет не гасился; теперь конфиг объявлен до сканов и лампы/тени гасятся снова.\n" ..
     "• 5.28: DOORS-подскрипт СТАЛ КАК ХАБ: две колонки (слева вкладки «Функции»/«Инфо», справа функции), строки функций ПРОЗРАЧНЫЕ, тумблер у правого края, «i» открывает ОТДЕЛЬНОЕ окно описания. Добавлены НАСТРОЙКИ БУСТЕРА: радиус чистки 150/300/500 переехал туда из окна бустера, плюс параметры (лампы целиком, текстуры, материалы, мгновенная чистка новых комнат, атмосфера, чат/лист игроков, ники, аксессуары чужих персонажей, звуки). Окно FPS компактнее; буст ещё злее (аксессуары чужих, звуки, ShadowSoftness, порция чистки 120, пересборка кэша раз в 3 сек).\n" ..
         "• 5.27: БУСТ СТАЛ СЕРЬЁЗНЫМ: лампы гасятся ЦЕЛИКОМ, новые комнаты чистятся МГНОВЕННО в момент загрузки (просадки при открытии дверей уходят; сами комнаты создаёт сервер — заранее их получить нельзя), погашены атмосфера и облака; в окне бустера кнопки радиуса чистки 150/300/500.\n" ..
         "• 5.26: Кнопка функции в карточке DOORS теперь называется «Включить» и стоит под «i» (справа). Нажатие открывает второе окно с бустером.\n" ..
@@ -4363,10 +4364,15 @@ local function doorsBoostDeepScan()
             elseif cn == "Sound" then
                 -- 5.28: глушим звуки мира (по параметру)
                 if doorsBoostCfg.soundOff then
-                    local ok8, pl8 = pcall(function() return obj.IsPlaying end)
-                    if ok8 and pl8 then
-                        table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
-                        pcall(function() obj:Stop() end)
+                    -- 5.30: Rush/Ambush/Screech — звуки-предупреждения об опасности, НЕ глушим
+                    local nmD = string.lower(tostring(obj.Name))
+                    local warnSnd = string.find(nmD, "rush", 1, true) or string.find(nmD, "ambush", 1, true) or string.find(nmD, "screech", 1, true)
+                    if not warnSnd then
+                        local ok8, pl8 = pcall(function() return obj.IsPlaying end)
+                        if ok8 and pl8 then
+                            table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
+                            pcall(function() obj:Stop() end)
+                        end
                     end
                 end
             elseif obj:IsA("BasePart") then
@@ -4481,10 +4487,15 @@ local function doorsBoostMuteNew(obj)
     elseif cn == "Sound" then
         -- 5.28: звуки мира глушим сразу (по параметру)
         if doorsBoostCfg.soundOff then
-            local okP, plP = pcall(function() return obj.IsPlaying end)
-            if okP and plP then
-                table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
-                pcall(function() obj:Stop() end)
+            -- 5.30: Rush/Ambush/Screech — звуки-предупреждения об опасности, НЕ глушим
+            local nmL = string.lower(tostring(obj.Name))
+            local warnSnd = string.find(nmL, "rush", 1, true) or string.find(nmL, "ambush", 1, true) or string.find(nmL, "screech", 1, true)
+            if not warnSnd then
+                local okP, plP = pcall(function() return obj.IsPlaying end)
+                if okP and plP then
+                    table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
+                    pcall(function() obj:Stop() end)
+                end
             end
         end
     elseif obj:IsA("BasePart") then
@@ -4742,6 +4753,7 @@ local function buildDoorsPanel(def)
     funcsScroll.AnchorPoint = Vector2.new(1, 0)
     funcsScroll.BackgroundTransparency = 1
     funcsScroll.BorderSizePixel = 0
+    funcsScroll.Active = true -- 5.30: прокрутка пальцем гарантирована
     funcsScroll.ScrollBarThickness = 3
     funcsScroll.ScrollBarImageColor3 = DOORS_GOLD
     funcsScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -4775,6 +4787,7 @@ local function buildDoorsPanel(def)
     infoPanel.AnchorPoint = Vector2.new(1, 0)
     infoPanel.BackgroundTransparency = 1
     infoPanel.BorderSizePixel = 0
+    infoPanel.Active = true -- 5.30: прокрутка пальцем гарантирована
     infoPanel.ScrollBarThickness = 3
     infoPanel.ScrollBarImageColor3 = DOORS_GOLD
     infoPanel.CanvasSize = UDim2.new(0, 0, 0, 0)
@@ -5366,8 +5379,9 @@ Developer: Vibe Code (Mistral AI)]]
             gb.Activated:Connect(function()
                 pcall(openSettingsWindow)
             end)
-            ib.Position = UDim2.new(1, -140, 0.5, 0) -- 5.29: «i» левее шестерёнки
-            lbl.Size = UDim2.new(1, -176, 1, 0) -- 5.29: текст уже, чтобы не залезал под кнопки
+            ib.AnchorPoint = Vector2.new(1, 0.5) -- 5.30: «i» снова ВИДНА (в 5.29 пряталась за шестерёнкой)
+            ib.Position = UDim2.new(1, -142, 0.5, 0)
+            lbl.Size = UDim2.new(1, -174, 1, 0)
         end
         local ab = Instance.new("TextButton")
         ab.Size = UDim2.new(0, 92, 0, 26)
@@ -5523,19 +5537,37 @@ Developer: Vibe Code (Mistral AI)]]
     end)
 
     -- перетаскивание пальцем за верхнюю часть окна
+    -- 5.30: в полноэкранном режиме почти вся панель под элементами — тянуть можно и за шапку, и за подзаголовок
     local dragOn = false
     local dragStart, startPos
+    local function dragBegin(input)
+        dragOn = true
+        dragStart = input.Position
+        startPos = panel.Position
+    end
+    local function dragEnd()
+        dragOn = false
+    end
+    local function isTouch(input)
+        return input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
+    end
     panel.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-            dragOn = true
-            dragStart = input.Position
-            startPos = panel.Position
-        end
+        if isTouch(input) then dragBegin(input) end
+    end)
+    head.InputBegan:Connect(function(input)
+        if isTouch(input) then dragBegin(input) end
+    end)
+    sub.InputBegan:Connect(function(input)
+        if isTouch(input) then dragBegin(input) end
     end)
     panel.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-            dragOn = false
-        end
+        if isTouch(input) then dragEnd() end
+    end)
+    head.InputEnded:Connect(function(input)
+        if isTouch(input) then dragEnd() end
+    end)
+    sub.InputEnded:Connect(function(input)
+        if isTouch(input) then dragEnd() end
     end)
     doorsDragConn = UIS.InputChanged:Connect(function(input)
         if dragOn and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
@@ -6073,7 +6105,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.29 BETA loaded.")
+    print("[HUB UI] ✅ 5.30 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
