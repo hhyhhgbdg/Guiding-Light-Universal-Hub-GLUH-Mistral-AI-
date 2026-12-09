@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.9 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.10 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.9 BETA",
+    Version = "5.10 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,9 +801,10 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.9: Плитки «Игры»: название — тем же шрифтом и цветом, что в полях ввода функций; обложка больше не искажается при изменении размера хаба (пропорции настоящей иконки сохраняются); обложки обновляются САМИ, когда Roblox меняет иконку игры (проверка раз в 5 минут).\n" ..
-        "• 5.8: Название игры перенесено ПОД плитку (не на обложке); автоперевод Roblox отключён на названиях — всегда настоящее название («Super Power Tycoon», а не перевод).\n" ..
-        "• 5.7: Плитка DOORS — теперь ПЕРВАЯ (левая), на ней настоящая ОБЛОЖКА игры (иконка плейса); у запущенного скрипта на плитке метка «● ВКЛ».\n" ..
+    llbl.Text = "• 5.10: Плитки «Игры»: ФИКСИРОВАННЫЙ размер — при увеличении хаба плитки больше не растягиваются; кнопка игры = сама иконка (оранжевый остаётся только на плитках-заглушках игр, которые ещё в работе); плитки-иконки квадратные, прижаты влево; названия под плитками не обрезаются (перенос на 2 строки).\n" ..
+        "• 5.9: Названия — тем же шрифтом и цветом, что в полях ввода; обложка без искажений (пропорции настоящей иконки); обложки обновляются САМИ, когда Roblox меняет иконку игры.\n" ..
+        "• 5.8: Название игры перенесено ПОД плитку; автоперевод Roblox отключён на названиях — всегда настоящее название («Super Power Tycoon», а не перевод).\n" ..
+        "• 5.7: Плитка DOORS — теперь ПЕРВАЯ (левая), на ней настоящая ОБЛОЖКА игры; у запущенного скрипта на плитке метка «● ВКЛ».\n" ..
         "• 5.6: Плитка DOORS привязана к конкретному плейсу LSPLASH (PlaceId 6516141723) — скрипт DOORS запустится только внутри этой игры.\n" ..
         "• 5.5: Вкладка «Игры»: добавлена ТРЕТЬЯ плитка (слот под будущую игру), высота плиток увеличена.\n" ..
         "• 5.4: Плитки «Игры»: ровно 3 в ряд и прижаты к левому краю, полностью НЕПРОЗРАЧНЫЕ; запущенный скрипт подсвечивается зелёной обводкой.\n" ..
@@ -4071,7 +4072,7 @@ gamesGrid.LayoutOrder = 1
 gamesGrid.Parent = tabGames
 
 local ggl = Instance.new("UIGridLayout")
-ggl.CellSize = UDim2.new(1/3, -4, 0, 142)
+ggl.CellSize = UDim2.new(0, 116, 0, 150) -- 5.10: фиксированный размер, не тянется при resize хаба
 ggl.CellPadding = UDim2.new(0, 4, 0, 8)
 ggl.HorizontalAlignment = Enum.HorizontalAlignment.Left
 ggl.SortOrder = Enum.SortOrder.LayoutOrder
@@ -4087,8 +4088,14 @@ local function makeGameTile(order, def)
 
     local btn = Instance.new("TextButton")
     btn.Name = "GameBtn"
-    btn.Size = UDim2.new(1, 0, 0, 116)
-    btn.BackgroundColor3 = GAME_BTN_COLOR
+    btn.Size = UDim2.new(0, 116, 0, 116) -- 5.10: фиксированная квадратная плитка
+    -- 5.10: у игры с обложкой кнопка = сама иконка (оранжевый не виден);
+    -- оранжевый остаётся только на плитках-заглушках (игра ещё в работе)
+    if def.icon then
+        btn.BackgroundColor3 = COLORS.Panel
+    else
+        btn.BackgroundColor3 = GAME_BTN_COLOR
+    end
     btn.BackgroundTransparency = 0
     btn.BorderSizePixel = 0
     btn.Text = ""
@@ -4115,7 +4122,7 @@ local function makeGameTile(order, def)
     -- 5.8: название игры ПОД плиткой; AutoLocalize=false — Roblox НЕ переводит его
     local nameLbl = Instance.new("TextLabel")
     nameLbl.Name = "GameName"
-    nameLbl.Size = UDim2.new(1, 0, 0, 22)
+    nameLbl.Size = UDim2.new(0, 116, 0, 30) -- 5.10: по ширине плитки, до 2 строк
     nameLbl.Position = UDim2.new(0, 0, 0, 120)
     nameLbl.BackgroundTransparency = 1
     nameLbl.AutoLocalize = false
@@ -4652,4 +4659,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.9 BETA loaded.")
+print("[HUB UI] ✅ 5.10 BETA loaded.")
