@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.22 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.23 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.22 BETA",
+    Version = "5.23 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.22: ДИАГНОСТИКА ЗАПУСКА: если хаб не открывается — точный текст ошибки показывается уведомлением, печатается в консоль и КОПИРУЕТСЯ в буфер обмена (пришли его разработчику). Шаги загрузчика защищены от падений.\n" ..
+    llbl.Text = "• 5.23: ГЛАВНЫЙ ФИКС: найдена причина «хаб не запускается» — это лимит Luau: 200 регистров на весь скрипт (у нас было 243 переменных). Секции «Игры/DOORS» и resize вынесены в do..end, состояния функций собраны в таблицы — теперь ~175 из 200, запас на будущие функции.\n" ..
+        "• 5.22: ДИАГНОСТИКА ЗАПУСКА: если хаб не открывается — точный текст ошибки показывается уведомлением, печатается в консоль и КОПИРУЕТСЯ в буфер обмена (пришли его разработчику). Шаги загрузчика защищены от падений.\n" ..
         "• 5.21: Кулинг дальних комнат стал в разы ЛЕГЧЕ (позиции кэшируются, пересборка раз в 5 сек, проверка раз в 1 сек) — убраны возможные подвисания хаба при включённом бусте. Ошибка в логе DOORS (PlayerHandlerLobby) — сбой самого DOORS, не хаба.\n" ..
         "• 5.20: БЕСКОНЕЧНАЯ СИЛА буста: далёкие комнаты (дальше 300 ступней) больше НЕ РИСУЮТСЯ вообще (автоматически возвращаются при подходе), тени всех деталей отключены, надписи игроков скрыты, чат/список игроков/эмоции выключены, сетевая интерполяция отключена. Всё возвращается при выключении.\n" ..
         "• 5.19: FPS Boost в DOORS СТАЛ МАКСИМАЛЬНЫМ: дополнительно гасятся ВСЕ текстуры и наклейки, текстуры мешей срезаются, материалы всех деталей переводятся на дешёвый гладкий пластик, отражения и тени деталей отключаются, качество в настройках игры зажимается на минимум. Всё возвращается при выключении.\n" ..
@@ -2305,34 +2306,38 @@ end
 
 --=== 4.40: НОВЫЕ ФУНКЦИИ — Infinity Jump, Anti-AFK, Fullbright, No Fog,
 --=== эффекты, зум, время суток, метки, Rejoin ===
-local infJumpOn = false
-local infJumpConn = nil
-local antiAfkOn = false
-local afkConn = nil
-local fullbrightOn = false
-local fbSaved = nil
-local noFogOn = false
-local nfSaved = nil
-local nfAtmSaved = {}
-local noEffectsOn = false
-local fxSaved = {}
-local fxConn = nil
-local zoomUnlockedOn = false
-local zoomSaved = nil
-local timeCustomOn = false
-local timeSaved = nil
-local timePreset = 0
+-- 5.23: состояния функций собраны в таблицу NF (лимит Luau: 200 регистров)
+local NF = {}
+NF.infJumpOn = false
+NF.infJumpConn = nil
+NF.antiAfkOn = false
+NF.afkConn = nil
+NF.fullbrightOn = false
+NF.fbSaved = nil
+NF.noFogOn = false
+NF.nfSaved = nil
+NF.nfAtmSaved = {}
+NF.noEffectsOn = false
+NF.fxSaved = {}
+NF.fxConn = nil
+NF.zoomUnlockedOn = false
+NF.zoomSaved = nil
+NF.timeCustomOn = false
+NF.timeSaved = nil
+NF.timePreset = 0
 local wpFolder = nil
 local wpTool = nil
 local wpList = {}
 local wpIndex = 0
-local fovSaved = nil
 -- 4.44: зум первого лица — состояние + мини-панель на экране
-local fpZoomOn = false
-local fpzPanel = nil
-local fpzDisp = nil
-local FPZOOM_STEPS = { 1, 1.5, 2, 3, 4, 6, 8, 10 }
-local fpZoomStep = 1
+-- 5.23: зум первого лица — состояние в таблице FZ (лимит Luau: 200 регистров)
+local FZ = {}
+FZ.on = false
+FZ.panel = nil
+FZ.disp = nil
+FZ.steps = { 1, 1.5, 2, 3, 4, 6, 8, 10 }
+FZ.step = 1
+FZ.fovSaved = nil
 local VirtualUser = game:GetService("VirtualUser")
 local Lighting = game:GetService("Lighting")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -2346,11 +2351,11 @@ local FX_CLASSES = {
 }
 
 local function setInfJump(on)
-    infJumpOn = on
+    NF.infJumpOn = on
     if on then
-        if not infJumpConn then
-            infJumpConn = UIS.JumpRequest:Connect(function()
-                if not infJumpOn then return end
+        if not NF.infJumpConn then
+            NF.infJumpConn = UIS.JumpRequest:Connect(function()
+                if not NF.infJumpOn then return end
                 local ch = LP.Character
                 local h = ch and ch:FindFirstChildOfClass("Humanoid")
                 if h and h.Health > 0 then
@@ -2361,19 +2366,19 @@ local function setInfJump(on)
             end)
         end
     else
-        if infJumpConn then
-            infJumpConn:Disconnect()
-            infJumpConn = nil
+        if NF.infJumpConn then
+            NF.infJumpConn:Disconnect()
+            NF.infJumpConn = nil
         end
     end
 end
 
 local function setAntiAfk(on)
-    antiAfkOn = on
+    NF.antiAfkOn = on
     if on then
-        if not afkConn then
-            afkConn = LP.Idled:Connect(function()
-                if not antiAfkOn then return end
+        if not NF.afkConn then
+            NF.afkConn = LP.Idled:Connect(function()
+                if not NF.antiAfkOn then return end
                 pcall(function()
                     VirtualUser:CaptureController()
                     VirtualUser:ClickButton2(Vector2.new())
@@ -2381,18 +2386,18 @@ local function setAntiAfk(on)
             end)
         end
     else
-        if afkConn then
-            afkConn:Disconnect()
-            afkConn = nil
+        if NF.afkConn then
+            NF.afkConn:Disconnect()
+            NF.afkConn = nil
         end
     end
 end
 
 local function setFullbright(on)
-    fullbrightOn = on
+    NF.fullbrightOn = on
     if on then
-        if not fbSaved then
-            fbSaved = {
+        if not NF.fbSaved then
+            NF.fbSaved = {
                 amb = Lighting.Ambient,
                 out = Lighting.OutdoorAmbient,
                 br = Lighting.Brightness,
@@ -2406,27 +2411,27 @@ local function setFullbright(on)
             Lighting.GlobalShadows = false
         end)
     else
-        if fbSaved then
+        if NF.fbSaved then
             pcall(function()
-                Lighting.Ambient = fbSaved.amb
-                Lighting.OutdoorAmbient = fbSaved.out
-                Lighting.Brightness = fbSaved.br
-                Lighting.GlobalShadows = fbSaved.shadows
+                Lighting.Ambient = NF.fbSaved.amb
+                Lighting.OutdoorAmbient = NF.fbSaved.out
+                Lighting.Brightness = NF.fbSaved.br
+                Lighting.GlobalShadows = NF.fbSaved.shadows
             end)
         end
     end
 end
 
 local function setNoFog(on)
-    noFogOn = on
+    NF.noFogOn = on
     if on then
-        if not nfSaved then
-            nfSaved = { fs = Lighting.FogStart, fe = Lighting.FogEnd, fc = Lighting.FogColor }
-            nfAtmSaved = {}
+        if not NF.nfSaved then
+            NF.nfSaved = { fs = Lighting.FogStart, fe = Lighting.FogEnd, fc = Lighting.FogColor }
+            NF.nfAtmSaved = {}
             pcall(function()
                 for _, a in ipairs(Lighting:GetChildren()) do
                     if a:IsA("Atmosphere") then
-                        table.insert(nfAtmSaved, { a = a, d = a.Density, h = a.Haze, g = a.Glare })
+                        table.insert(NF.nfAtmSaved, { a = a, d = a.Density, h = a.Haze, g = a.Glare })
                     end
                 end
             end)
@@ -2434,7 +2439,7 @@ local function setNoFog(on)
         pcall(function()
             Lighting.FogEnd = 100000
             Lighting.FogStart = 0
-            for _, e in ipairs(nfAtmSaved) do
+            for _, e in ipairs(NF.nfAtmSaved) do
                 pcall(function()
                     e.a.Density = 0
                     e.a.Haze = 0
@@ -2443,12 +2448,12 @@ local function setNoFog(on)
             end
         end)
     else
-        if nfSaved then
+        if NF.nfSaved then
             pcall(function()
-                Lighting.FogStart = nfSaved.fs
-                Lighting.FogEnd = nfSaved.fe
-                Lighting.FogColor = nfSaved.fc
-                for _, e in ipairs(nfAtmSaved) do
+                Lighting.FogStart = NF.nfSaved.fs
+                Lighting.FogEnd = NF.nfSaved.fe
+                Lighting.FogColor = NF.nfSaved.fc
+                for _, e in ipairs(NF.nfAtmSaved) do
                     pcall(function()
                         e.a.Density = e.d
                         e.a.Haze = e.h
@@ -2456,15 +2461,15 @@ local function setNoFog(on)
                     end)
                 end
             end)
-            nfAtmSaved = {}
+            NF.nfAtmSaved = {}
         end
     end
 end
 
 local function setNoEffects(on)
-    noEffectsOn = on
+    NF.noEffectsOn = on
     if on then
-        fxSaved = {}
+        NF.fxSaved = {}
         pcall(function()
             for _, cont in ipairs({ Lighting, workspace.CurrentCamera }) do
                 if cont then
@@ -2472,44 +2477,44 @@ local function setNoEffects(on)
                         if FX_CLASSES[e.ClassName] then
                             local en = true
                             pcall(function() en = e.Enabled end)
-                            fxSaved[#fxSaved + 1] = e
+                            NF.fxSaved[#NF.fxSaved + 1] = e
                             pcall(function() e.Enabled = false end)
                         end
                     end
                 end
             end
         end)
-        if not fxConn then
-            fxConn = Lighting.ChildAdded:Connect(function(c)
-                if noEffectsOn and FX_CLASSES[c.ClassName] then
+        if not NF.fxConn then
+            NF.fxConn = Lighting.ChildAdded:Connect(function(c)
+                if NF.noEffectsOn and FX_CLASSES[c.ClassName] then
                     tWait(0.1)
                     pcall(function() c.Enabled = false end)
                 end
             end)
         end
     else
-        if fxConn then
-            fxConn:Disconnect()
-            fxConn = nil
+        if NF.fxConn then
+            NF.fxConn:Disconnect()
+            NF.fxConn = nil
         end
-        for _, e in ipairs(fxSaved) do
+        for _, e in ipairs(NF.fxSaved) do
             pcall(function()
                 if e and e.Parent then
                     e.Enabled = true
                 end
             end)
         end
-        fxSaved = {}
+        NF.fxSaved = {}
     end
 end
 
 -- 4.44: ЗУМ РАЗДЕЛЁН — тумблер выше только ОТДАЛЯЕТ камеру (третье лицо),
 -- а приближение (бинокль) — отдельная карточка с кнопками + и −.
 local function setZoomUnlock(on)
-    zoomUnlockedOn = on
+    NF.zoomUnlockedOn = on
     if on then
-        if not zoomSaved then
-            zoomSaved = {
+        if not NF.zoomSaved then
+            NF.zoomSaved = {
                 mx = LP.CameraMaxZoomDistance,
                 mn = LP.CameraMinZoomDistance
             }
@@ -2519,10 +2524,10 @@ local function setZoomUnlock(on)
             LP.CameraMinZoomDistance = 0.5
         end)
     else
-        if zoomSaved then
+        if NF.zoomSaved then
             pcall(function()
-                LP.CameraMaxZoomDistance = zoomSaved.mx
-                LP.CameraMinZoomDistance = zoomSaved.mn
+                LP.CameraMaxZoomDistance = NF.zoomSaved.mx
+                LP.CameraMinZoomDistance = NF.zoomSaved.mn
             end)
         end
     end
@@ -2530,72 +2535,72 @@ end
 
 -- 4.44: ЗУМ ПЕРВОГО ЛИЦА — кнопки + (приблизить) и − (отдалить до нормы)
 local function ensureFovBase()
-    if fovSaved == nil then
+    if FZ.fovSaved == nil then
         pcall(function()
-            fovSaved = workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView or 70
+            FZ.fovSaved = workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView or 70
         end)
     end
-    return fovSaved or 70
+    return FZ.fovSaved or 70
 end
 
 local function applyFpZoom()
     local base = ensureFovBase()
     pcall(function()
         if workspace.CurrentCamera then
-            if fpZoomStep <= 1 then
+            if FZ.step <= 1 then
                 workspace.CurrentCamera.FieldOfView = base
             else
-                workspace.CurrentCamera.FieldOfView = math.clamp(base / FPZOOM_STEPS[fpZoomStep], 5, 120)
+                workspace.CurrentCamera.FieldOfView = math.clamp(base / FZ.steps[FZ.step], 5, 120)
             end
         end
     end)
 end
 
 local function fpZoomUp()
-    if fpZoomStep < #FPZOOM_STEPS then
-        fpZoomStep = fpZoomStep + 1
+    if FZ.step < #FZ.steps then
+        FZ.step = FZ.step + 1
         applyFpZoom()
     end
-    return FPZOOM_STEPS[fpZoomStep]
+    return FZ.steps[FZ.step]
 end
 
 local function fpZoomDown()
-    if fpZoomStep > 1 then
-        fpZoomStep = fpZoomStep - 1
+    if FZ.step > 1 then
+        FZ.step = FZ.step - 1
         applyFpZoom()
     end
-    return FPZOOM_STEPS[fpZoomStep]
+    return FZ.steps[FZ.step]
 end
 
 local function resetFpZoom()
-    fpZoomStep = 1
+    FZ.step = 1
     applyFpZoom()
 end
 
 -- 4.44: МИНИ-ПАНЕЛЬ зума первого лица — маленькая панелька прямо на экране (не внутри хаба),
 -- видна только когда зум первого лица включён; «+» приближает, «−» возвращает нормальный обзор.
 local function ensureFpZoomPanel()
-    if fpzPanel and fpzPanel.Parent then
-        return fpzPanel
+    if FZ.panel and FZ.panel.Parent then
+        return FZ.panel
     end
-    fpzPanel = Instance.new("Frame")
-    fpzPanel.Name = "GLUH_FpZoomPanel"
-    fpzPanel.Size = UDim2.new(0, 48, 0, 168)
-    fpzPanel.Position = UDim2.new(1, -62, 0.5, -84)
-    fpzPanel.BackgroundColor3 = COLORS.Panel
-    fpzPanel.BackgroundTransparency = 0.35
-    fpzPanel.BorderSizePixel = 0
-    fpzPanel.Visible = false
-    fpzPanel.ZIndex = 50
-    fpzPanel.Parent = gui
+    FZ.panel = Instance.new("Frame")
+    FZ.panel.Name = "GLUH_FpZoomPanel"
+    FZ.panel.Size = UDim2.new(0, 48, 0, 168)
+    FZ.panel.Position = UDim2.new(1, -62, 0.5, -84)
+    FZ.panel.BackgroundColor3 = COLORS.Panel
+    FZ.panel.BackgroundTransparency = 0.35
+    FZ.panel.BorderSizePixel = 0
+    FZ.panel.Visible = false
+    FZ.panel.ZIndex = 50
+    FZ.panel.Parent = gui
     local fpc = Instance.new("UICorner")
     fpc.CornerRadius = UDim.new(0, 10)
-    fpc.Parent = fpzPanel
+    fpc.Parent = FZ.panel
     local fps = Instance.new("UIStroke")
     fps.Color = COLORS.Accent
     fps.Thickness = 1
     fps.Transparency = 0.4
-    fps.Parent = fpzPanel
+    fps.Parent = FZ.panel
 
     local fpl = Instance.new("UIListLayout")
     fpl.FillDirection = Enum.FillDirection.Vertical
@@ -2603,7 +2608,7 @@ local function ensureFpZoomPanel()
     fpl.VerticalAlignment = Enum.VerticalAlignment.Center
     fpl.SortOrder = Enum.SortOrder.LayoutOrder
     fpl.Padding = UDim.new(0, 6)
-    fpl.Parent = fpzPanel
+    fpl.Parent = FZ.panel
 
     local fpzCap = Instance.new("TextLabel")
     fpzCap.Size = UDim2.new(0, 40, 0, 14)
@@ -2613,7 +2618,7 @@ local function ensureFpZoomPanel()
     fpzCap.Font = Enum.Font.GothamBold
     fpzCap.TextSize = 10
     fpzCap.LayoutOrder = 1
-    fpzCap.Parent = fpzPanel
+    fpzCap.Parent = FZ.panel
 
     local fpzPlus = Instance.new("TextButton")
     fpzPlus.Size = UDim2.new(0, 36, 0, 36)
@@ -2623,7 +2628,7 @@ local function ensureFpZoomPanel()
     fpzPlus.Font = Enum.Font.GothamBlack
     fpzPlus.TextSize = 20
     fpzPlus.LayoutOrder = 2
-    fpzPlus.Parent = fpzPanel
+    fpzPlus.Parent = FZ.panel
     local fppc = Instance.new("UICorner")
     fppc.CornerRadius = UDim.new(0, 8)
     fppc.Parent = fpzPlus
@@ -2633,15 +2638,15 @@ local function ensureFpZoomPanel()
     fpps.Transparency = 0.5
     fpps.Parent = fpzPlus
 
-    fpzDisp = Instance.new("TextLabel")
-    fpzDisp.Size = UDim2.new(0, 36, 0, 18)
-    fpzDisp.BackgroundTransparency = 1
-    fpzDisp.Text = "x1.0"
-    fpzDisp.TextColor3 = COLORS.Accent
-    fpzDisp.Font = Enum.Font.GothamBold
-    fpzDisp.TextSize = 11
-    fpzDisp.LayoutOrder = 3
-    fpzDisp.Parent = fpzPanel
+    FZ.disp = Instance.new("TextLabel")
+    FZ.disp.Size = UDim2.new(0, 36, 0, 18)
+    FZ.disp.BackgroundTransparency = 1
+    FZ.disp.Text = "x1.0"
+    FZ.disp.TextColor3 = COLORS.Accent
+    FZ.disp.Font = Enum.Font.GothamBold
+    FZ.disp.TextSize = 11
+    FZ.disp.LayoutOrder = 3
+    FZ.disp.Parent = FZ.panel
 
     local fpzMinus = Instance.new("TextButton")
     fpzMinus.Size = UDim2.new(0, 36, 0, 36)
@@ -2651,7 +2656,7 @@ local function ensureFpZoomPanel()
     fpzMinus.Font = Enum.Font.GothamBlack
     fpzMinus.TextSize = 20
     fpzMinus.LayoutOrder = 4
-    fpzMinus.Parent = fpzPanel
+    fpzMinus.Parent = FZ.panel
     local fpmc = Instance.new("UICorner")
     fpmc.CornerRadius = UDim.new(0, 8)
     fpmc.Parent = fpzMinus
@@ -2674,7 +2679,7 @@ local function ensureFpZoomPanel()
                 fpzDragging = true
                 fpzMoved = false
                 fpzDragStart = input.Position
-                fpzStartPos = fpzPanel.Position
+                fpzStartPos = FZ.panel.Position
                 input.Changed:Connect(function()
                     if input.UserInputState == Enum.UserInputState.End then
                         fpzDragging = false
@@ -2683,9 +2688,9 @@ local function ensureFpZoomPanel()
             end
         end)
     end
-    fpzAttachDrag(fpzPanel)
+    fpzAttachDrag(FZ.panel)
     fpzAttachDrag(fpzCap)
-    fpzAttachDrag(fpzDisp)
+    fpzAttachDrag(FZ.disp)
     fpzAttachDrag(fpzPlus)
     fpzAttachDrag(fpzMinus)
     UIS.InputChanged:Connect(function(input)
@@ -2695,7 +2700,7 @@ local function ensureFpZoomPanel()
             local delta = input.Position - fpzDragStart
             if math.abs(delta.X) > 8 or math.abs(delta.Y) > 8 then
                 fpzMoved = true
-                fpzPanel.Position = UDim2.new(
+                FZ.panel.Position = UDim2.new(
                     fpzStartPos.X.Scale, fpzStartPos.X.Offset + delta.X,
                     fpzStartPos.Y.Scale, fpzStartPos.Y.Offset + delta.Y)
             end
@@ -2703,8 +2708,8 @@ local function ensureFpZoomPanel()
     end)
 
     local function fpzRefresh()
-        if fpzDisp then
-            fpzDisp.Text = string.format("x%.1f", FPZOOM_STEPS[fpZoomStep])
+        if FZ.disp then
+            FZ.disp.Text = string.format("x%.1f", FZ.steps[FZ.step])
         end
     end
 
@@ -2713,13 +2718,13 @@ local function ensureFpZoomPanel()
             fpzMoved = false
             return
         end
-        local before = fpZoomStep
+        local before = FZ.step
         fpZoomUp()
         fpzRefresh()
-        if fpZoomStep == before then
-            notify("Максимум зума: x" .. string.format("%.1f", FPZOOM_STEPS[fpZoomStep]), "Warn")
+        if FZ.step == before then
+            notify("Максимум зума: x" .. string.format("%.1f", FZ.steps[FZ.step]), "Warn")
         else
-            notify("Зум: x" .. string.format("%.1f", FPZOOM_STEPS[fpZoomStep]), "Good")
+            notify("Зум: x" .. string.format("%.1f", FZ.steps[FZ.step]), "Good")
         end
     end)
 
@@ -2728,56 +2733,56 @@ local function ensureFpZoomPanel()
             fpzMoved = false
             return
         end
-        local before = fpZoomStep
+        local before = FZ.step
         fpZoomDown()
         fpzRefresh()
-        if fpZoomStep == 1 and before == 1 then
+        if FZ.step == 1 and before == 1 then
             notify("Зум сброшен — нормальный обзор")
         else
-            notify("Зум: x" .. string.format("%.1f", FPZOOM_STEPS[fpZoomStep]), "Good")
+            notify("Зум: x" .. string.format("%.1f", FZ.steps[FZ.step]), "Good")
         end
     end)
 
-    return fpzPanel
+    return FZ.panel
 end
 
 local function setFpZoom(on)
-    fpZoomOn = on
+    FZ.on = on
     if on then
-        fpZoomStep = 1
+        FZ.step = 1
         applyFpZoom()
         ensureFpZoomPanel()
-        if fpzPanel then
-            fpzPanel.Visible = true
+        if FZ.panel then
+            FZ.panel.Visible = true
         end
-        if fpzDisp then
-            fpzDisp.Text = "x1.0"
+        if FZ.disp then
+            FZ.disp.Text = "x1.0"
         end
     else
         resetFpZoom()
-        if fpzPanel then
-            fpzPanel.Visible = false
+        if FZ.panel then
+            FZ.panel.Visible = false
         end
     end
 end
 
 local function applyTimePreset(hour)
-    timePreset = hour
-    if timeCustomOn then
+    NF.timePreset = hour
+    if NF.timeCustomOn then
         pcall(function() Lighting.ClockTime = hour end)
     end
 end
 
 local function setTimeCustom(on)
-    timeCustomOn = on
+    NF.timeCustomOn = on
     if on then
-        if not timeSaved then
-            timeSaved = Lighting.ClockTime
+        if not NF.timeSaved then
+            NF.timeSaved = Lighting.ClockTime
         end
-        pcall(function() Lighting.ClockTime = timePreset end)
+        pcall(function() Lighting.ClockTime = NF.timePreset end)
     else
-        if timeSaved then
-            pcall(function() Lighting.ClockTime = timeSaved end)
+        if NF.timeSaved then
+            pcall(function() Lighting.ClockTime = NF.timeSaved end)
         end
     end
 end
@@ -2934,11 +2939,11 @@ local function resetAllNewFeatures()
     setTimeCustom(false)
     resetFpZoom()
     -- 4.44: мини-панель зума первого лица удаляется вместе с хабом
-    fpZoomOn = false
-    if fpzPanel then
-        pcall(function() fpzPanel:Destroy() end)
-        fpzPanel = nil
-        fpzDisp = nil
+    FZ.on = false
+    if FZ.panel then
+        pcall(function() FZ.panel:Destroy() end)
+        FZ.panel = nil
+        FZ.disp = nil
     end
     -- 4.41: при закрытии хаба удаляем предмет «GLUH Метка» и все метки с карты
     if wpTool then
@@ -3862,7 +3867,7 @@ local function buildMainTab()
         "• ВКЛ: тапай кнопку прыжка даже когда ты в воздухе.\n" ..
         "• ВЫКЛ: обычный прыжок.\n" ..
         "• Работает и на земле, и в полёте, и над пропастью.",
-        function() return infJumpOn end,
+        function() return NF.infJumpOn end,
         function(v) setInfJump(v) end,
         "Infinity Jump включён", "Infinity Jump выключен")
 
@@ -3873,7 +3878,7 @@ local function buildMainTab()
         "• ВКЛ: хаб имитирует активность, когда ты не трогаешь планшет.\n" ..
         "• Полезно для долгого фарма и пока ты спишь/учишься.\n" ..
         "• Работает всегда, пока открыт хаб.",
-        function() return antiAfkOn end,
+        function() return NF.antiAfkOn end,
         function(v) setAntiAfk(v) end,
         "Anti-AFK включён — за простой не выкинет", "Anti-AFK выключен")
 
@@ -3885,7 +3890,7 @@ local function buildMainTab()
         "• ВЫКЛ: освещение игры возвращается.\n" ..
         "• Видно только тебе — другие игроки не заметят.\n" ..
         "• Идеально для тёмных игр и подвалов.",
-        function() return fullbrightOn end,
+        function() return NF.fullbrightOn end,
         function(v) setFullbright(v) end,
         "Fullbright включён — темноты больше нет", "Fullbright выключен — освещение игры вернулось")
 
@@ -3897,7 +3902,7 @@ local function buildMainTab()
         "• ВЫКЛ: туман возвращается.\n" ..
         "• В связке с Fullbright видно максимально далеко.\n" ..
         "• Видно только тебе.",
-        function() return noFogOn end,
+        function() return NF.noFogOn end,
         function(v) setNoFog(v) end,
         "No Fog включён — туман убран", "No Fog выключен — туман вернулся")
 
@@ -3908,7 +3913,7 @@ local function buildMainTab()
         "• ВКЛ: картинка чистая, ничего не заслоняет экран.\n" ..
         "• ВЫКЛ: эффекты игры возвращаются.\n" ..
         "• Также поднимает FPS в играх с тяжёлыми эффектами.",
-        function() return noEffectsOn end,
+        function() return NF.noEffectsOn end,
         function(v) setNoEffects(v) end,
         "Экранные эффекты отключены", "Экранные эффекты возвращены")
 
@@ -3920,7 +3925,7 @@ local function buildMainTab()
         "• Работает только на ОТДАЛЕНИЕ (третье лицо).\n" ..
         "• Приближение-бинокль (первое лицо) — отдельный тумблер ниже:\n  у него своя мини-панель на экране с кнопками + и −.\n" ..
         "• ВЫКЛ: стандартные лимиты камеры игры.",
-        function() return zoomUnlockedOn end,
+        function() return NF.zoomUnlockedOn end,
         function(v) setZoomUnlock(v) end,
         "Зум-отдаление: пинч двумя пальцами до 5000 стадов", "Зум возвращён к лимитам камеры игры")
 
@@ -3933,7 +3938,7 @@ local function buildMainTab()
         "• Работает в ПЕРВОМ ЛИЦЕ — изображение приближается.\n" ..
         "• Отдаление камеры (третье лицо) — отдельный тумблер выше.\n" ..
         "• ВЫКЛ: панелька исчезает, обзор возвращается к норме.",
-        function() return fpZoomOn end,
+        function() return FZ.on end,
         function(v) setFpZoom(v) end,
         "Зум первого лица ВКЛ — панелька «+» на экране", "Зум первого лица выключен — обзор вернулся")
 
@@ -3945,7 +3950,7 @@ local function buildMainTab()
         "• Кнопки ниже: Ночь (0:00), Рассвет (6:00), День (12:00), Закат (18:00).\n" ..
         "• ВЫКЛ: время игры возвращается.\n" ..
         "• Красиво подсвечивает неон тайкунов ночью.",
-        function() return timeCustomOn end,
+        function() return NF.timeCustomOn end,
         function(v) setTimeCustom(v) end,
         "Своё время суток включено", "Время суток игры возвращено")
 
@@ -4025,6 +4030,11 @@ local function buildMainTab()
 end
 
 buildMainTab()
+
+-- 5.23: секция обернута в do..end — верхнеуровневые переменные этой секции освобождаются
+-- в конце блока (лимит Luau: 200 регистров на чанк).
+local unloadAllGameScripts -- нужна обработчику закрытия хаба (объявлена заранее)
+do
 --=== ИГРОВЫЕ СКРИПТЫ (вкладка «Игры») — 5.1 ===========================
 -- Каждый игровой скрипт ВЫКЛЮЧЕН, пока не нажата его кнопка «ЗАПУСТИТЬ».
 -- Новая игра = одна запись registerGameScript{ ... } ниже.
@@ -4057,7 +4067,7 @@ local function setGameCardUI(def)
     end
 end
 
-local function unloadAllGameScripts()
+unloadAllGameScripts = function()
     for _, def in ipairs(gameScripts) do
         if def.loaded and def.unload then
             pcall(def.unload)
@@ -4858,9 +4868,12 @@ tSpawn(function()
     end
 end)
 
+end -- 5.23: конец do..end игровых скриптов/DOORS
+
 switchTab("Info")
 
 --=== RESIZE ================================================
+do -- 5.23: секция resize/перетаскивания в do..end (экономия регистров Luau)
 local resizeState = 1
 local tweenInfo = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local dragging = false
@@ -4995,6 +5008,8 @@ UIS.InputEnded:Connect(function(input)
         dragging, touchInput = false, nil
     end
 end)
+
+end -- 5.23: конец do..end resize
 
 --=== SHOW/HIDE =============================================
 local showHub = function()
@@ -5291,7 +5306,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.22 BETA loaded.")
+    print("[HUB UI] ✅ 5.23 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
