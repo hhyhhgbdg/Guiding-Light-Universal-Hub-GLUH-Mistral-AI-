@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.13 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.14 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.13 BETA",
+    Version = "5.14 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,9 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.13: Окно DOORS: ПОЧИНЕН фото-цикл — фото Отеля снова сменяются каждые 12 сек (каждое фото теперь свой файл — старый способ кэшировал одну картинку); добавлена кнопка СВЁРТЫВАНИЯ «—» как в хабе (окно складывается в узкую полоску, повторный тап разворачивает).\n" ..
+    llbl.Text = "• 5.14: Окно DOORS: убрана карточка «Функции — скоро» — видно только фото Отеля; в свёрнутом виде кнопка «—» встаёт ровно рядом с крестом (без сдвига), заголовок мельче; фото-цикл 12 сек работает.
+" ..
+        "• 5.13: Окно DOORS: ПОЧИНЕН фото-цикл — фото Отеля снова сменяются каждые 12 сек (каждое фото теперь свой файл — старый способ кэшировал одну картинку); добавлена кнопка СВЁРТЫВАНИЯ «—» как в хабе (окно складывается в узкую полоску, повторный тап разворачивает).\n" ..
         "• 5.12: Окно расширено; кнопка размера «[ ]»; затемнение фона убрано; поля функций непрозрачные; фото статичное.\n" ..
         "• 5.11: ПОДСКРИПТ DOORS: тап по плитке (внутри DOORS) открывает окно в стиле Отеля — фон = настоящие ФОТО Отеля из GitHub, золотая тема.\n" ..
         "• 5.10: Плитки фиксированного размера; кнопка игры = сама иконка; оранжевый только на заглушках.\n" ..
@@ -4355,43 +4357,6 @@ local function buildDoorsPanel(def)
         notify("DOORS-подскрипт выключен.", "Close")
     end)
 
-    local card = Instance.new("Frame")
-    card.Name = "DoorsCard"
-    card.Size = UDim2.new(1, -32, 0, 150)
-    card.Position = UDim2.new(0, 16, 0, 68)
-    card.BackgroundColor3 = Color3.fromRGB(16, 11, 6)
-    card.BackgroundTransparency = 0 -- 5.12: поля функций без прозрачности — текст читается идеально
-    card.BorderSizePixel = 0
-    card.ZIndex = 903
-    card.Parent = panel
-    local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 10); cc.Parent = card
-    local ccs = Instance.new("UIStroke"); ccs.Color = DOORS_GOLD; ccs.Thickness = 1; ccs.Transparency = 0.6; ccs.Parent = card
-
-    local cardTitle = Instance.new("TextLabel")
-    cardTitle.Size = UDim2.new(1, -20, 0, 22)
-    cardTitle.Position = UDim2.new(0, 12, 0, 10)
-    cardTitle.BackgroundTransparency = 1
-    cardTitle.Font = Enum.Font.GothamSemibold
-    cardTitle.TextSize = 14
-    cardTitle.TextColor3 = COLORS.Text
-    cardTitle.TextXAlignment = Enum.TextXAlignment.Left
-    cardTitle.Text = "Функции DOORS — скоро"
-    cardTitle.ZIndex = 904
-    cardTitle.Parent = card
-
-    local cardBody = Instance.new("TextLabel")
-    cardBody.Size = UDim2.new(1, -24, 1, -42)
-    cardBody.Position = UDim2.new(0, 12, 0, 34)
-    cardBody.BackgroundTransparency = 1
-    cardBody.Font = Enum.Font.Gotham
-    cardBody.TextSize = 12
-    cardBody.TextColor3 = COLORS.TextDim
-    cardBody.TextWrapped = true
-    cardBody.TextYAlignment = Enum.TextYAlignment.Top
-    cardBody.TextXAlignment = Enum.TextXAlignment.Left
-    cardBody.Text = "Здесь появятся функции подскрипта DOORS: настоящий FPS Boost (переедет сюда из общих функций) и другие.\n\nФон окна — настоящее фото Отеля (статичное). Окно можно перетаскивать пальцем, менять размер и сворачивать."
-    cardBody.ZIndex = 904
-    cardBody.Parent = card
 
     -- 5.13: кнопка СВЁРТЫВАНИЯ «—» как в хабе
     local doorsMin = false
@@ -4416,7 +4381,8 @@ local function buildDoorsPanel(def)
             panel:SetAttribute("DoorsPrevW", panel.Size.X.Offset)
             panel:SetAttribute("DoorsPrevH", panel.Size.Y.Offset)
             panel.Size = UDim2.new(0, 300, 0, 56)
-            card.Visible = false
+            minBtn.Position = UDim2.new(1, -80, 0, 10) -- 5.14: «—» ровно рядом с крестом, без сдвига
+            head.TextSize = 14 -- 5.14: заголовок в свёрнутом виде мельче
             sub.Visible = false
             sizeBtn.Visible = false
         else
@@ -4427,7 +4393,8 @@ local function buildDoorsPanel(def)
             else
                 panel.Size = UDim2.new(0, 520, 0, 420)
             end
-            card.Visible = true
+            minBtn.Position = UDim2.new(1, -118, 0, 10) -- 5.14: возврат на место
+            head.TextSize = 18 -- 5.14: заголовок обратно
             sub.Visible = true
             sizeBtn.Visible = true
         end
@@ -4958,4 +4925,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.13 BETA loaded.")
+print("[HUB UI] ✅ 5.14 BETA loaded.")
