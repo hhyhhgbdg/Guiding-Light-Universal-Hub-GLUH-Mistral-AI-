@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.10 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.11 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.10 BETA",
+    Version = "5.11 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,15 +801,16 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.10: Плитки «Игры»: ФИКСИРОВАННЫЙ размер — при увеличении хаба плитки больше не растягиваются; кнопка игры = сама иконка (оранжевый остаётся только на плитках-заглушках игр, которые ещё в работе); плитки-иконки квадратные, прижаты влево; названия под плитками не обрезаются (перенос на 2 строки).\n" ..
-        "• 5.9: Названия — тем же шрифтом и цветом, что в полях ввода; обложка без искажений (пропорции настоящей иконки); обложки обновляются САМИ, когда Roblox меняет иконку игры.\n" ..
-        "• 5.8: Название игры перенесено ПОД плитку; автоперевод Roblox отключён на названиях — всегда настоящее название («Super Power Tycoon», а не перевод).\n" ..
-        "• 5.7: Плитка DOORS — теперь ПЕРВАЯ (левая), на ней настоящая ОБЛОЖКА игры; у запущенного скрипта на плитке метка «● ВКЛ».\n" ..
-        "• 5.6: Плитка DOORS привязана к конкретному плейсу LSPLASH (PlaceId 6516141723) — скрипт DOORS запустится только внутри этой игры.\n" ..
-        "• 5.5: Вкладка «Игры»: добавлена ТРЕТЬЯ плитка (слот под будущую игру), высота плиток увеличена.\n" ..
-        "• 5.4: Плитки «Игры»: ровно 3 в ряд и прижаты к левому краю, полностью НЕПРОЗРАЧНЫЕ; запущенный скрипт подсвечивается зелёной обводкой.\n" ..
-        "• 5.3–5.1: Плитки вместо карточек, запуск тапом, система игровых скриптов (скрипт выключен до нажатия, авто-выключение при закрытии хаба).\n" ..
-        "• 5.0 BETA — ПУБЛИЧНЫЙ БЕТА-РЕЛИЗ: первая версия для реальных игроков; все функции хаба работают.\n"
+    llbl.Text = "• 5.11: ПОДСКРИПТ DOORS заработал: тап по плитке DOORS (внутри игры DOORS) открывает окно в стиле Отеля — фон = настоящие ФОТО Отеля из нашего GitHub (смена каждые 12 сек), золотая тема, окно перетаскивается пальцем, X выключает подскрипт. Функции DOORS — следующий шаг.\n" ..
+        "• 5.10: Плитки фиксированного размера (не тянутся при resize); кнопка игры = сама иконка; оранжевый остался только на плитках-заглушках; названия с переносом на 2 строки.\n" ..
+        "• 5.9: Названия — тем же шрифтом и цветом, что в полях ввода; обложка без искажений; обложки обновляются САМИ, когда Roblox меняет иконку игры.\n" ..
+        "• 5.8: Название под плитку; автоперевод Roblox отключён на названиях.\n" ..
+        "• 5.7: Плитка DOORS — первая (левая), с настоящей обложкой игры.\n" ..
+        "• 5.6: Плитка DOORS привязана к плейсу LSPLASH (PlaceId 6516141723).\n" ..
+        "• 5.5: Третья плитка (слот под будущую игру).\n" ..
+        "• 5.4: Плитки: 3 в ряд, слева, непрозрачные, зелёная обводка у запущенного.\n" ..
+        "• 5.3–5.1: Плитки вместо карточек, запуск тапом, система игровых скриптов.\n" ..
+        "• 5.0 BETA — ПУБЛИЧНЫЙ БЕТА-РЕЛИЗ: первая версия для реальных игроков.\n"
     llbl.TextColor3 = COLORS.TextDim
     llbl.Font = Enum.Font.Gotham
     llbl.TextSize = 12
@@ -4179,15 +4180,240 @@ local function makeGameTile(order, def)
     end)
 end
 
+--=== ПОДСКРИПТ DOORS (5.11) — окно в стиле Отеля ====================
+-- Фон — САМИ ФОТО Отеля из DOORS: грузятся из GitHub (HttpGet +
+-- writefile + getcustomasset, всё через pcall). Фолбэк — тёмная цветовая тема.
+-- Фото меняются каждые 12 секунд, пока окно открыто.
+
+local DOORS_BG_URLS = {
+    "https://raw.githubusercontent.com/hhyhhgbdg/Guiding-Light-Universal-Hub-GLUH-Mistral-AI-/main/assets/doors_bg1.jpg",
+    "https://raw.githubusercontent.com/hhyhhgbdg/Guiding-Light-Universal-Hub-GLUH-Mistral-AI-/main/assets/doors_bg2.jpg",
+    "https://raw.githubusercontent.com/hhyhhgbdg/Guiding-Light-Universal-Hub-GLUH-Mistral-AI-/main/assets/doors_bg3.jpg",
+}
+local DOORS_GOLD = Color3.fromRGB(214, 178, 106)
+
+local doorsPanel = nil
+local doorsBgImg = nil
+local doorsDef = nil
+local doorsDragConn = nil
+
+local function destroyDoorsPanel()
+    if doorsDragConn then
+        pcall(function() doorsDragConn:Disconnect() end)
+        doorsDragConn = nil
+    end
+    if doorsPanel then
+        pcall(function() doorsPanel:Destroy() end)
+        doorsPanel = nil
+        doorsBgImg = nil
+    end
+    if doorsDef then
+        doorsDef.loaded = false
+        setGameCardUI(doorsDef)
+        doorsDef = nil
+    end
+end
+
+local function applyDoorsBg(idx)
+    if not doorsBgImg then return end
+    local url = DOORS_BG_URLS[idx]
+    tSpawn(function()
+        local ok, content = pcall(function()
+            return game:HttpGet(url)
+        end)
+        if not ok or not content or not doorsBgImg then return end
+        pcall(function()
+            writefile("gluh_doors_bg.jpg", content)
+            local asset = getcustomasset("gluh_doors_bg.jpg")
+            if asset and doorsBgImg then
+                doorsBgImg.Image = asset
+            end
+        end)
+    end)
+end
+
+local function buildDoorsPanel(def)
+    if doorsPanel then
+        pcall(function() doorsPanel:Destroy() end)
+        doorsPanel = nil
+        doorsBgImg = nil
+    end
+    doorsDef = def
+
+    local panel = Instance.new("Frame")
+    panel.Name = "DoorsPanel"
+    panel.Size = UDim2.new(0, 440, 0, 330)
+    panel.Position = UDim2.new(0.5, 0, 0.5, 0)
+    panel.AnchorPoint = Vector2.new(0.5, 0.5)
+    panel.BackgroundColor3 = Color3.fromRGB(14, 10, 6)
+    panel.BackgroundTransparency = 0.08
+    panel.BorderSizePixel = 0
+    panel.Active = true
+    panel.ZIndex = 900
+    panel.Parent = gui
+    local pc = Instance.new("UICorner"); pc.CornerRadius = UDim.new(0, 14); pc.Parent = panel
+    local ps = Instance.new("UIStroke"); ps.Color = DOORS_GOLD; ps.Thickness = 1.5; ps.Transparency = 0.35; ps.Parent = panel
+
+    local bg = Instance.new("ImageLabel")
+    bg.Name = "HotelBg"
+    bg.Size = UDim2.new(1, 0, 1, 0)
+    bg.BackgroundTransparency = 1
+    bg.ImageTransparency = 0.25
+    bg.ScaleType = Enum.ScaleType.Crop
+    bg.ZIndex = 901
+    bg.Parent = panel
+    local bgc = Instance.new("UICorner"); bgc.CornerRadius = UDim.new(0, 14); bgc.Parent = bg
+
+    local shade = Instance.new("Frame")
+    shade.Name = "HotelShade"
+    shade.Size = UDim2.new(1, 0, 1, 0)
+    shade.BackgroundColor3 = Color3.fromRGB(5, 3, 2)
+    shade.BackgroundTransparency = 0.45
+    shade.BorderSizePixel = 0
+    shade.ZIndex = 902
+    shade.Parent = panel
+    local shc = Instance.new("UICorner"); shc.CornerRadius = UDim.new(0, 14); shc.Parent = shade
+
+    doorsPanel = panel
+    doorsBgImg = bg
+
+    local head = Instance.new("TextLabel")
+    head.Name = "DoorsHead"
+    head.Size = UDim2.new(1, -60, 0, 26)
+    head.Position = UDim2.new(0, 16, 0, 10)
+    head.BackgroundTransparency = 1
+    head.Font = Enum.Font.GothamBold
+    head.TextSize = 18
+    head.TextColor3 = DOORS_GOLD
+    head.TextXAlignment = Enum.TextXAlignment.Left
+    head.Text = "🚪 GLUH • DOORS"
+    head.ZIndex = 903
+    head.Parent = panel
+
+    local sub = Instance.new("TextLabel")
+    sub.Name = "DoorsSub"
+    sub.Size = UDim2.new(1, -32, 0, 16)
+    sub.Position = UDim2.new(0, 16, 0, 38)
+    sub.BackgroundTransparency = 1
+    sub.Font = Enum.Font.Gotham
+    sub.TextSize = 12
+    sub.TextColor3 = COLORS.TextDim
+    sub.TextXAlignment = Enum.TextXAlignment.Left
+    sub.Text = "Подскрипт Отеля • LSPLASH"
+    sub.ZIndex = 903
+    sub.Parent = panel
+
+    local xbtn = Instance.new("TextButton")
+    xbtn.Name = "DoorsClose"
+    xbtn.Size = UDim2.new(0, 32, 0, 32)
+    xbtn.Position = UDim2.new(1, -42, 0, 10)
+    xbtn.BackgroundColor3 = COLORS.Close
+    xbtn.BackgroundTransparency = 0.25
+    xbtn.BorderSizePixel = 0
+    xbtn.Font = Enum.Font.GothamBold
+    xbtn.TextSize = 16
+    xbtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    xbtn.Text = "X"
+    xbtn.AutoButtonColor = false
+    xbtn.ZIndex = 903
+    xbtn.Parent = panel
+    local xbc = Instance.new("UICorner"); xbc.CornerRadius = UDim.new(0, 8); xbc.Parent = xbtn
+    xbtn.Activated:Connect(function()
+        destroyDoorsPanel()
+        notify("DOORS-подскрипт выключен.", "Close")
+    end)
+
+    local card = Instance.new("Frame")
+    card.Name = "DoorsCard"
+    card.Size = UDim2.new(1, -32, 0, 150)
+    card.Position = UDim2.new(0, 16, 0, 68)
+    card.BackgroundColor3 = Color3.fromRGB(10, 7, 4)
+    card.BackgroundTransparency = 0.25
+    card.BorderSizePixel = 0
+    card.ZIndex = 903
+    card.Parent = panel
+    local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 10); cc.Parent = card
+    local ccs = Instance.new("UIStroke"); ccs.Color = DOORS_GOLD; ccs.Thickness = 1; ccs.Transparency = 0.6; ccs.Parent = card
+
+    local cardTitle = Instance.new("TextLabel")
+    cardTitle.Size = UDim2.new(1, -20, 0, 22)
+    cardTitle.Position = UDim2.new(0, 12, 0, 10)
+    cardTitle.BackgroundTransparency = 1
+    cardTitle.Font = Enum.Font.GothamSemibold
+    cardTitle.TextSize = 14
+    cardTitle.TextColor3 = COLORS.Text
+    cardTitle.TextXAlignment = Enum.TextXAlignment.Left
+    cardTitle.Text = "Функции DOORS — скоро"
+    cardTitle.ZIndex = 904
+    cardTitle.Parent = card
+
+    local cardBody = Instance.new("TextLabel")
+    cardBody.Size = UDim2.new(1, -24, 1, -42)
+    cardBody.Position = UDim2.new(0, 12, 0, 34)
+    cardBody.BackgroundTransparency = 1
+    cardBody.Font = Enum.Font.Gotham
+    cardBody.TextSize = 12
+    cardBody.TextColor3 = COLORS.TextDim
+    cardBody.TextWrapped = true
+    cardBody.TextYAlignment = Enum.TextYAlignment.Top
+    cardBody.TextXAlignment = Enum.TextXAlignment.Left
+    cardBody.Text = "Здесь появятся функции подскрипта DOORS: настоящий FPS Boost (переедет сюда из общих функций) и другие.\n\nФон окна — настоящие фото Отеля: картинки сменяются каждые 12 секунд. Окно можно перетаскивать пальцем."
+    cardBody.ZIndex = 904
+    cardBody.Parent = card
+
+    -- перетаскивание пальцем за верхнюю часть окна
+    local dragOn = false
+    local dragStart, startPos
+    panel.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragOn = true
+            dragStart = input.Position
+            startPos = panel.Position
+        end
+    end)
+    panel.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragOn = false
+        end
+    end)
+    doorsDragConn = UIS.InputChanged:Connect(function(input)
+        if dragOn and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
+            local delta = input.Position - dragStart
+            panel.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+
+    -- фото-фон + смена каждые 12 секунд
+    local bi = 1
+    tSpawn(function()
+        while doorsPanel do
+            applyDoorsBg(bi)
+            bi = bi + 1
+            if bi > #DOORS_BG_URLS then bi = 1 end
+            local waited = 0
+            while doorsPanel and waited < 12 do
+                tWait(0.5)
+                waited = waited + 0.5
+            end
+        end
+    end)
+end
+
 --=== РЕЕСТР ИГРОВЫХ СКРИПТОВ ==========================================
 -- Новая игра = одна запись. Когда скрипт игры готов — добавляем
 -- load = function() ... end, unload = function() ... end и место placeIds.
 
-registerGameScript{
+local DOORS_DEF = registerGameScript{
     title = "DOORS",
     emoji = "🚪",
-    comingSoon = true,
+    comingSoon = false,
     placeIds = { 6516141723 },
+    load = function()
+        buildDoorsPanel(DOORS_DEF)
+    end,
+    unload = function()
+        destroyDoorsPanel()
+    end,
     icon = "rbxthumb://type=GameIcon&id=2440500124&w=150&h=150",
     help = "Игровой скрипт для DOORS от LSPLASH (Отель и Шахты).\n\nВ разработке. Именно с DOORS-версией мы планируем настоящий FPS Boost — он переедет сюда из общих функций. Скрипт привязан к плейсу (PlaceId 6516141723): запустится только внутри DOORS.",
 }
@@ -4659,4 +4885,4 @@ tSpawn(function()
 end)
 
 boot()
-print("[HUB UI] ✅ 5.10 BETA loaded.")
+print("[HUB UI] ✅ 5.11 BETA loaded.")
