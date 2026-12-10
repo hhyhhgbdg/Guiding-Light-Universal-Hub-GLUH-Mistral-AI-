@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.38 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.39 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.38 BETA",
+    Version = "5.39 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.38: ТИХИЙ РЕЖИМ: «Глушить звуки мира» теперь глушит ВСЕ звуки DOORS — эмбиент отеля, гром, двери, подсказки, — КРОМЕ звуков Путеводного Света (они определяются по защищённым именам help/helpfullight/lightattach/guiding, спасибо диагностике 🔇). Звуки-предупреждения опасности Rush/Ambush/Screech ТОЖЕ остаются слышны — без них не выжить; если хочешь глушить и их — скажи, сделаю отдельный тумблер.\n" ..
+    llbl.Text = "• 5.39: ОХОТА НА ЗВОН: раз звон Путеводного Света всё равно пропадает — значит его имя не попадает в белый список. Теперь «Диагностика звуков» ГЛУШИТ и ПОКАЗЫВАЕТ одновременно: каждое остановленное уведомлением 🔇/🎼 с настоящим именем. Включи диагностику + «Глушить звуки мира», встань у ключа и пришли мне ПОСЛЕДНИЕ уведомления — имя звона будет прямо в них, и я внесу его в защиту Света.\n" ..
+    "• 5.38: ТИХИЙ РЕЖИМ: «Глушить звуки мира» теперь глушит ВСЕ звуки DOORS — эмбиент отеля, гром, двери, подсказки, — КРОМЕ звуков Путеводного Света (они определяются по защищённым именам help/helpfullight/lightattach/guiding, спасибо диагностике 🔇). Звуки-предупреждения опасности Rush/Ambush/Screech ТОЖЕ остаются слышны — без них не выжить; если хочешь глушить и их — скажи, сделаю отдельный тумблер.\n" ..
     "• 5.37: НАЙДЕНА ПРИЧИНА: у Путеводного Света в DOORS частицы называются «HelpParticle», а контейнеры — «HelpfulLight» и «LightAttach» (нашёл через диагностику 🔇). Ни в одном имени нет слова «guiding», поэтому бустер гасил звёздочки Света и глушал звук рядом с ними. Теперь защита Света узнаёт имена help/helpfullight/lightattach — звон у ключей и голубые звёздочки работают с включённым бустером БЕЗ диагностического тумблера. Также защищено СВЕЧЕНИЕ: источники голубого света под HelpfulLight/LightAttach больше не гасятся (даже с «Гасить лампы») и не теряют тени.\n" ..
     "• 5.36: ДИАГНОСТИКА v2: 1) Тумблер «Диагностика звуков» теперь ловит КАЖДЫЙ НОВЫЙ звук (🎼), даже если он ещё не запелся — звон Путеводного Света у ключей короткий, раньше мы его просто не успевали увидеть. 2) Частицы в режиме диагностики БОЛЬШЕ НЕ глушатся, а всё, что бустер заглушил бы, приходит уведомлением 🔇 с настоящим именем — голубые звёздочки Света вернутся, а их имена я внесу в защиту. Подойди к ключу с тумблером диагностики и пришли мне текст 🎼/🔇 уведомлений.\n" ..
     "• 5.35: ЗВУКИ: глушим только зацикленный фон ДАЛЬШЕ 50 стоп от тебя — всё, что играет рядом (звон Путеводного Света у ключей, подсказки), звучит всегда, даже с включённым «Глушить звуки мира». Добавлена ДИАГНОСТИКА: тумблер «Диагностика звуков» в настройках бустера НЕ глушит звуки, а показывает уведомления с именами всех играющих звуков рядом — пришли мне эти имена, и я добавлю точную защиту звуков DOORS.\n" ..
@@ -4515,12 +4516,14 @@ local function doorsBoostDeepScan()
                     local ok8, pl8 = pcall(function() return obj.IsPlaying end)
                     local ok9, lp9 = pcall(function() return obj.Looped end)
                     if doorsBoostCfg.sndDiag then
-                        -- 5.35: диагностика — не глушим, показываем имена играющих звуков (пришли мне их текст)
-                        if ok8 and pl8 then
+                        -- 5.39: диагностика + глушение ОДНОВРЕМЕННО: останавливаем (кроме Света/предупреждений) и показываем 🔇 ЧТО остановили
+                        if not isWarn and ok8 and pl8 then
+                            table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
+                            pcall(function() obj:Stop() end)
                             local keyS = tostring(obj.Name) .. "|" .. tostring(obj.Parent and obj.Parent.Name or "?")
                             if not doorsSndDiagSeen[keyS] or tick() - doorsSndDiagSeen[keyS] > 30 then
                                 doorsSndDiagSeen[keyS] = tick()
-                                notify("🎵 «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "»" .. (lp9 and " · фон" or " · разовый"), "Warn")
+                                notify("🔇 «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "» · остановлен", "Warn")
                             end
                         end
                     elseif not isWarn then
@@ -4680,11 +4683,15 @@ local function doorsBoostMuteNew(obj)
             local okP, plP = pcall(function() return obj.IsPlaying end)
             local okQ, lpQ = pcall(function() return obj.Looped end)
             if doorsBoostCfg.sndDiag then
-                -- 5.36: диагностика — показываем КАЖДЫЙ новый звук, даже ещё не запевшийся (звон Света короткий)
+                -- 5.39: диагностика + глушение ОДНОВРЕМЕННО: показываем КАЖДЫЙ новый звук (🎼) и останавливаем (🔇), кроме Света/предупреждений
+                if not isWarn and okP and plP then
+                    table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
+                    pcall(function() obj:Stop() end)
+                end
                 local keyS = tostring(obj.Name) .. "|" .. tostring(obj.Parent and obj.Parent.Name or "?")
                 if not doorsSndDiagSeen[keyS] or tick() - doorsSndDiagSeen[keyS] > 30 then
                     doorsSndDiagSeen[keyS] = tick()
-                    notify("🎼 «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "»" .. ((okP and plP) and " · уже играет" or (lpQ and " · новый фон" or " · новый разовый")), "Warn")
+                    notify("🎼 «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "»" .. (isWarn and " · ЗАЩИЩЁН" or " · остановлен"), "Warn")
                 end
             elseif not isWarn then
                 -- 5.38: глушим ВСЁ, КРОМЕ Путеводного Света (защита в isWarn) и предупреждений Rush/Ambush/Screech
@@ -5499,7 +5506,7 @@ Developer: Vibe Code (Mistral AI)]]
         addSet("Прятать ники игроков", "Имена и здоровье над головами других игроков не рисуются.", "namesOff")
         addSet("Прятать аксессуары чужих", "Шляпы, волосы и другие аксессуары других игроков скрываются — в Отеле с игроками это большой прирост FPS. Твой персонаж не трогается.", "charSimplify")
         addSet("Глушить звуки мира", "5.38: глушит ВСЕ звуки DOORS — эмбиент отеля, гром, двери, подсказки. ОСТАЮТСЯ только звуки Путеводного Света (звон, подсказки) и предупреждения опасности Rush/Ambush/Screech.", "soundOff")
-        addSet("Диагностика звуков", "НЕ глушит звуки и показывает уведомления с именами всех играющих звуков рядом. Подойди к ключу, дождись уведомлений 🎵 и пришли мне их текст — добавлю точную защиту.", "sndDiag")
+        addSet("Диагностика звуков", "5.39: ГЛУШИТ и показывает одновременно — каждое уведомление 🔇/🎼 это звук, который бустер остановил. Включи её вместе с «Глушить звуки мира», встань у ключа и пришли мне ПОСЛЕДНИЕ уведомления — найду в них звон Света.", "sndDiag")
 
         wx.Activated:Connect(function()
             pcall(function() win:Destroy() end)
@@ -6303,7 +6310,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.38 BETA loaded.")
+    print("[HUB UI] ✅ 5.39 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
