@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.43 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.44 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.43 BETA",
+    Version = "5.44 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.43: ГЛАВНЫЙ ТЕСТ: в консоли за всё время НИ РАЗУ не было звона — значит нужно услышать его вживую и увидеть имя одновременно. Теперь «Диагностика звуков» НЕ глушит НИЧЕГО: все звуки играют, а консоль в этот же момент пишет [GLUH-ЗВУК] «имя» ← «родитель». Включи диагностику, стой у ключа пока не услышишь звон, открой консоль и пришли строки вокруг этого момента. Плюс новые звуки у дверей тоже логируются (в 17:23 поймали «Door» ← «Attachment» — возможно, это и есть звон!).\n" ..
+    llbl.Text = "• 5.44: ID ЗВУКА В ЛОГЕ (спасибо за гипотезу про ключ!): почти все звуки называются одинаково «PlaySound» — имя не различает их. Теперь в каждой строке [GLUH-ЗВУК] пишется id (уникальный номер аудиофайла) и цепочка родителей (у хука) — вида «имя» ← «родитель» · id: rbxassetid://… · цепочка: Ключ > Комната. Так мы увидим, звук ли это ключа/предмета, и найдём звон. Встань у ключа, услышь звон, открой консоль (F9 → Log/Client) и пришли строки [GLUH-ЗВУК] вокруг этого момента.\n" ..
+    "• 5.43: ГЛАВНЫЙ ТЕСТ: в консоли за всё время НИ РАЗУ не было звона — значит нужно услышать его вживую и увидеть имя одновременно. Теперь «Диагностика звуков» НЕ глушит НИЧЕГО: все звуки играют, а консоль в этот же момент пишет [GLUH-ЗВУК] «имя» ← «родитель». Включи диагностику, стой у ключа пока не услышишь звон, открой консоль и пришли строки вокруг этого момента. Плюс новые звуки у дверей тоже логируются (в 17:23 поймали «Door» ← «Attachment» — возможно, это и есть звон!).\n" ..
     "• 5.42: ПОЛНЫЙ ЛОГ В КОНСОЛЬ: теперь КАЖДОЕ диагностическое уведомление (звуки 🔇/🎼 И частицы) дублируется в дев-консоль строками [GLUH-ЗВУК] / [GLUH-ЧАСТИЦА] — даже когда поток уведомлений на экране переполняется, в консоли всё сохраняется. ПЛЮС убран ПОТОК: амбиентные частицы (дым, листья, дождь, искры, огонь, снег) больше не устраивают лавину уведомлений — остаются только необычные. Встань у ключа, открой консоль, прокрути вниз и пришли строки [GLUH-ЗВУК].\n" ..
     "• 5.41: РАСШИРЕНА ЛОВУШКА ЗВУКА: раньше мы следили только за workspace — а звон может играть из SoundService или PlayerGui (в DOORS многие звуки — интерфейсные). Теперь следим за ВСЕМИ четырьмя корнями: workspace, Lighting, SoundService, PlayerGui. ПЛЮС контрольная строка: при включении FPS Boost в консоль пишется [GLUH-ЗВУК] ловушка активна… — если её нет в самом низу консоли, значит хаб не 5.41 или открыта вкладка Server (нужна Client/Log). Встань у ключа, прокрути консоль вниз и пришли скрин строк [GLUH-ЗВУК].\n" ..
     "• 5.40: ЛОВУШКА НА ЗВОН (спасибо за идею с консолью!): игра переиспользует старые звуковые объекты — звон успевает прозвенеть между проверками. Теперь мы цепляемся к событию Played КАЖДОГО звука и срабатываем в сам момент запуска. Плюс всё пишется в ДЕВ-КОНСОЛЬ Roblox (меню → F9) строками [GLUH-ЗВУК] «имя» ← «родитель» — без ограничений. Встань у ключа с включёнными «Глушить звуки мира» и «Диагностикой», потом открой консоль и пришли скрин строк [GLUH-ЗВУК].\n" ..
@@ -4346,6 +4347,25 @@ end
 -- 5.35: true, если звук играет РЯДОМ с игроком (< 50 studs) или позицию понять нельзя — подсказки Света не глушим
 local doorsSndDiagSeen = {}
 
+-- 5.44: SoundId звука — у одноимённых «PlaySound» различает аудиофайлы, по id найдём звон
+ doorsBoostSoundId = function(obj)
+	local okI, vI = pcall(function() return obj.SoundId end)
+	if okI and type(vI) == "string" and #vI > 0 then return vI end
+	return "?"
+end
+
+-- 5.44: цепочка родителей (до 4 уровней) — покажет, от ключа/предмета ли звук
+ doorsBoostChain = function(obj)
+	local partsC, pC, nC = {}, obj.Parent, 0
+	while pC and nC < 4 do
+		table.insert(partsC, tostring(pC.Name))
+		pC = pC.Parent
+		nC = nC + 1
+	end
+	if #partsC == 0 then return "?" end
+	return table.concat(partsC, " > ")
+end
+
 -- 5.40: ловушка звона — событие Played срабатывает ИМЕННО в момент запуска звука (звон Света больше не проскочит)
 local function doorsBoostHookSound(obj)
     if obj:GetAttribute("GLUHHooked") then return end
@@ -4372,7 +4392,7 @@ local function doorsBoostHookSound(obj)
                 end
             end
             -- 5.40: в ДЕВ-КОНСОЛЬ (F9) пишем ВСЕГДА и БЕЗ троттлинга — так точно найдём звон
-            print("[GLUH-ЗВУК] «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "»" .. (isW and " · ЗАЩИЩЁН (Свет/опасность)" or (doorsBoostCfg.sndDiag and " · ИГРАЕТ (диагностика не глушит)" or " · заглушен"))) -- 5.43
+            print("[GLUH-ЗВУК] «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "» · id: " .. doorsBoostSoundId(obj) .. " · цепочка: " .. doorsBoostChain(obj) .. (isW and " · ЗАЩИЩЁН (Свет/опасность)" or (doorsBoostCfg.sndDiag and " · ИГРАЕТ (диагностика не глушит)" or " · заглушен"))) -- 5.43
             if not isW and not doorsBoostCfg.sndDiag then -- 5.43: в диагностике НЕ глушим — слушаем звон и ловим его имя
                 table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
                 pcall(function() obj:Stop() end)
@@ -4601,7 +4621,7 @@ local function doorsBoostDeepScan()
                     if doorsBoostCfg.sndDiag then
                         -- 5.43: диагностика НЕ глушит — все звуки играют, консоль пишет имя КАЖДОГО (звон найдём по имени)
                         if ok8 and pl8 then
-                            print("[GLUH-ЗВУК] «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "»" .. (isWarn and " · ЗАЩИЩЁН" or " · играет (скан)"))
+                            print("[GLUH-ЗВУК] «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "» · id: " .. doorsBoostSoundId(obj) .. (isWarn and " · ЗАЩИЩЁН" or " · играет (скан)"))
                             local keyS = tostring(obj.Name) .. "|" .. tostring(obj.Parent and obj.Parent.Name or "?")
                             if not doorsSndDiagSeen[keyS] or tick() - doorsSndDiagSeen[keyS] > 30 then
                                 doorsSndDiagSeen[keyS] = tick()
@@ -4775,7 +4795,7 @@ local function doorsBoostMuteNew(obj)
             local okQ, lpQ = pcall(function() return obj.Looped end)
             if doorsBoostCfg.sndDiag then
                 -- 5.43: диагностика НЕ глушит — только лог и уведомления
-                print("[GLUH-ЗВУК] «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "»" .. (isWarn and " · ЗАЩИЩЁН (новый)" or " · появился (играет?)"))
+                print("[GLUH-ЗВУК] «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "» · id: " .. doorsBoostSoundId(obj) .. (isWarn and " · ЗАЩИЩЁН (новый)" or " · появился (играет?)"))
                 local keyS = tostring(obj.Name) .. "|" .. tostring(obj.Parent and obj.Parent.Name or "?")
                 if not doorsSndDiagSeen[keyS] or tick() - doorsSndDiagSeen[keyS] > 30 then
                     doorsSndDiagSeen[keyS] = tick()
@@ -5595,7 +5615,7 @@ Developer: Vibe Code (Mistral AI)]]
         addSet("Прятать ники игроков", "Имена и здоровье над головами других игроков не рисуются.", "namesOff")
         addSet("Прятать аксессуары чужих", "Шляпы, волосы и другие аксессуары других игроков скрываются — в Отеле с игроками это большой прирост FPS. Твой персонаж не трогается.", "charSimplify")
         addSet("Глушить звуки мира", "5.38: глушит ВСЕ звуки DOORS — эмбиент отеля, гром, двери, подсказки. ОСТАЮТСЯ только звуки Путеводного Света (звон, подсказки) и предупреждения опасности Rush/Ambush/Screech.", "soundOff")
-        addSet("Диагностика звуков", "5.40: ловим КАЖДЫЙ запуск звука в момент, когда он стартует. Всё пишется в дев-консоль Roblox (меню → F9): строки [GLUH-ЗВУК] «имя» ← «родитель». Встань у ключа, потом открой консоль и пришли скрин строк [GLUH-ЗВУК] — так мы точно найдём звон Света.", "sndDiag")
+        addSet("Диагностика звуков", "5.44: ловим КАЖДЫЙ запуск звука. В дев-консоль (меню → F9) пишется [GLUH-ЗВУК] «имя» ← «родитель» · id: … · цепочка: … — id различает одинаковые «PlaySound», цепочка показывает, от ключа/предмета ли звук. Услышал звон — открой консоль и пришли строки вокруг этого момента.", "sndDiag")
 
         wx.Activated:Connect(function()
             pcall(function() win:Destroy() end)
@@ -6399,7 +6419,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.43 BETA loaded.")
+    print("[HUB UI] ✅ 5.44 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
