@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.40 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.41 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.40 BETA",
+    Version = "5.41 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.40: ЛОВУШКА НА ЗВОН (спасибо за идею с консолью!): игра переиспользует старые звуковые объекты — звон успевает прозвенеть между проверками. Теперь мы цепляемся к событию Played КАЖДОГО звука и срабатываем в сам момент запуска. Плюс всё пишется в ДЕВ-КОНСОЛЬ Roblox (меню → F9) строками [GLUH-ЗВУК] «имя» ← «родитель» — без ограничений. Встань у ключа с включёнными «Глушить звуки мира» и «Диагностикой», потом открой консоль и пришли скрин строк [GLUH-ЗВУК].\n" ..
+    llbl.Text = "• 5.41: РАСШИРЕНА ЛОВУШКА ЗВУКА: раньше мы следили только за workspace — а звон может играть из SoundService или PlayerGui (в DOORS многие звуки — интерфейсные). Теперь следим за ВСЕМИ четырьмя корнями: workspace, Lighting, SoundService, PlayerGui. ПЛЮС контрольная строка: при включении FPS Boost в консоль пишется [GLUH-ЗВУК] ловушка активна… — если её нет в самом низу консоли, значит хаб не 5.41 или открыта вкладка Server (нужна Client/Log). Встань у ключа, прокрути консоль вниз и пришли скрин строк [GLUH-ЗВУК].\n" ..
+    "• 5.40: ЛОВУШКА НА ЗВОН (спасибо за идею с консолью!): игра переиспользует старые звуковые объекты — звон успевает прозвенеть между проверками. Теперь мы цепляемся к событию Played КАЖДОГО звука и срабатываем в сам момент запуска. Плюс всё пишется в ДЕВ-КОНСОЛЬ Roblox (меню → F9) строками [GLUH-ЗВУК] «имя» ← «родитель» — без ограничений. Встань у ключа с включёнными «Глушить звуки мира» и «Диагностикой», потом открой консоль и пришли скрин строк [GLUH-ЗВУК].\n" ..
     "• 5.39: ОХОТА НА ЗВОН: раз звон Путеводного Света всё равно пропадает — значит его имя не попадает в белый список. Теперь «Диагностика звуков» ГЛУШИТ и ПОКАЗЫВАЕТ одновременно: каждое остановленное уведомлением 🔇/🎼 с настоящим именем. Включи диагностику + «Глушить звуки мира», встань у ключа и пришли мне ПОСЛЕДНИЕ уведомления — имя звона будет прямо в них, и я внесу его в защиту Света.\n" ..
     "• 5.38: ТИХИЙ РЕЖИМ: «Глушить звуки мира» теперь глушит ВСЕ звуки DOORS — эмбиент отеля, гром, двери, подсказки, — КРОМЕ звуков Путеводного Света (они определяются по защищённым именам help/helpfullight/lightattach/guiding, спасибо диагностике 🔇). Звуки-предупреждения опасности Rush/Ambush/Screech ТОЖЕ остаются слышны — без них не выжить; если хочешь глушить и их — скажи, сделаю отдельный тумблер.\n" ..
     "• 5.37: НАЙДЕНА ПРИЧИНА: у Путеводного Света в DOORS частицы называются «HelpParticle», а контейнеры — «HelpfulLight» и «LightAttach» (нашёл через диагностику 🔇). Ни в одном имени нет слова «guiding», поэтому бустер гасил звёздочки Света и глушал звук рядом с ними. Теперь защита Света узнаёт имена help/helpfullight/lightattach — звон у ключей и голубые звёздочки работают с включённым бустером БЕЗ диагностического тумблера. Также защищено СВЕЧЕНИЕ: источники голубого света под HelpfulLight/LightAttach больше не гасятся (даже с «Гасить лампы») и не теряют тени.\n" ..
@@ -4385,6 +4386,37 @@ local function doorsBoostHookSound(obj)
     end)
 end
 
+-- 5.41: расширяем ловушку звука на SoundService и PlayerGui — звон может играть НЕ из workspace
+local doorsBoostExtraConns = {}
+local function doorsBoostHookExtraRoots(on)
+    for _, c in ipairs(doorsBoostExtraConns) do
+        pcall(function() c:Disconnect() end)
+    end
+    doorsBoostExtraConns = {}
+    if not on then return end
+    local rootsX = { Lighting, game:GetService("SoundService") }
+    local lp = Players.LocalPlayer
+    if lp and lp:FindFirstChild("PlayerGui") then
+        table.insert(rootsX, lp.PlayerGui)
+    end
+    for _, root in ipairs(rootsX) do
+        pcall(function()
+            for _, obj in ipairs(root:GetDescendants()) do
+                if obj:IsA("Sound") then
+                    doorsBoostHookSound(obj)
+                end
+            end
+            table.insert(doorsBoostExtraConns, root.DescendantAdded:Connect(function(obj)
+                if obj:IsA("Sound") then
+                    doorsBoostHookSound(obj)
+                end
+            end))
+        end)
+    end
+    -- 5.41: контрольная строка — чтобы точно знать, что лог работает
+    print("[GLUH-ЗВУК] ловушка активна: workspace + Lighting + SoundService + PlayerGui (5.41)")
+end
+
 local function doorsBoostSoundNear(obj)
     local myCh = Players.LocalPlayer and Players.LocalPlayer.Character
     local myRoot = myCh and myCh:FindFirstChild("HumanoidRootPart")
@@ -4768,6 +4800,7 @@ end
 local function setDoorsFpsBoost(on)
     if on == doorsBoostOn then return end
     doorsBoostOn = on
+    doorsBoostHookExtraRoots(on) -- 5.41: ловим звуки также в SoundService/PlayerGui
     if on then
         doorsBoostBackup = {}
         local okCap = pcall(function() setfpscap(0) end) -- 5.32: 0 = СОВСЕМ без лимита кадров
@@ -6356,7 +6389,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.40 BETA loaded.")
+    print("[HUB UI] ✅ 5.41 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
