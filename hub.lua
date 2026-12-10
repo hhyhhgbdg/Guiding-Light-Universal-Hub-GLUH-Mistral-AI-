@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.36 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.37 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.36 BETA",
+    Version = "5.37 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.36: ДИАГНОСТИКА v2: 1) Тумблер «Диагностика звуков» теперь ловит КАЖДЫЙ НОВЫЙ звук (🎼), даже если он ещё не запелся — звон Путеводного Света у ключей короткий, раньше мы его просто не успевали увидеть. 2) Частицы в режиме диагностики БОЛЬШЕ НЕ глушатся, а всё, что бустер заглушил бы, приходит уведомлением 🔇 с настоящим именем — голубые звёздочки Света вернутся, а их имена я внесу в защиту. Подойди к ключу с тумблером диагностики и пришли мне текст 🎼/🔇 уведомлений.\n" ..
+    llbl.Text = "• 5.37: НАЙДЕНА ПРИЧИНА: у Путеводного Света в DOORS частицы называются «HelpParticle», а контейнеры — «HelpfulLight» и «LightAttach» (нашёл через диагностику 🔇). Ни в одном имени нет слова «guiding», поэтому бустер гасил звёздочки Света и глушал звук рядом с ними. Теперь защита Света узнаёт имена help/helpfullight/lightattach — звон у ключей и голубые звёздочки работают с включённым бустером БЕЗ диагностического тумблера. Также защищено СВЕЧЕНИЕ: источники голубого света под HelpfulLight/LightAttach больше не гасятся (даже с «Гасить лампы») и не теряют тени.\n" ..
+    "• 5.36: ДИАГНОСТИКА v2: 1) Тумблер «Диагностика звуков» теперь ловит КАЖДЫЙ НОВЫЙ звук (🎼), даже если он ещё не запелся — звон Путеводного Света у ключей короткий, раньше мы его просто не успевали увидеть. 2) Частицы в режиме диагностики БОЛЬШЕ НЕ глушатся, а всё, что бустер заглушил бы, приходит уведомлением 🔇 с настоящим именем — голубые звёздочки Света вернутся, а их имена я внесу в защиту. Подойди к ключу с тумблером диагностики и пришли мне текст 🎼/🔇 уведомлений.\n" ..
     "• 5.35: ЗВУКИ: глушим только зацикленный фон ДАЛЬШЕ 50 стоп от тебя — всё, что играет рядом (звон Путеводного Света у ключей, подсказки), звучит всегда, даже с включённым «Глушить звуки мира». Добавлена ДИАГНОСТИКА: тумблер «Диагностика звуков» в настройках бустера НЕ глушит звуки, а показывает уведомления с именами всех играющих звуков рядом — пришли мне эти имена, и я добавлю точную защиту звуков DOORS.\n" ..
     "• 5.34: ФИКС НИКОВ В ЛОББИ: в DOORS таблички с никами висят в отдельной папке, а не на персонажах, поэтому прошлая проверка их не видела. Теперь ник прячется ПО ТЕКСТУ: если внутри таблички написан ник любого игрока на сервере — она скрывается, где бы она ни висила (теги нашего ESP по-прежнему не трогаются). ЗВУКИ: «Глушить звуки мира» теперь глушит ТОЛЬКО зацикленный фоновый звук — разовые подсказки (звон Путеводного Света у ключей, звуки сущностей, двери) звучат всегда.\n" ..
     "• 5.33: ПО ФИДБЕКУ: 1) «Скрыть ники игроков» теперь работает и в лобби — в DOORS ники сделаны кастомными BillboardGui над головами, теперь прячем и их (свой персонаж и теги нашего ESP не трогаются). 2) Путеводный Свет больше НЕ глушится: его звон-подсказка у ключей и все его звуки сохраняются (проверка guiding по имени и всей цепочке родителей). 3) Частицы Путеводного Света (голубые звёздочки-стёжка при побеге от Сика и у ключей) больше не отключаются бустером — в том числе в мгновенной чистке новых комнат.\n" ..
@@ -4283,7 +4284,9 @@ local function doorsBoostIsGuiding(obj)
     local hops = 0
     while pA and pA ~= workspace and hops < 8 do
         local pnm = string.lower(tostring(pA.Name))
-        if string.find(pnm, "guiding", 1, true) then
+        if string.find(pnm, "guiding", 1, true)
+            or string.find(pnm, "help", 1, true) -- 5.37: HelpParticle / HelpfulLight
+            or string.find(pnm, "lightattach", 1, true) then -- 5.37: LightAttach
             return true
         end
         pA = pA.Parent
@@ -4396,16 +4399,20 @@ local function doorsBoostScan()
                     end
                 end
             elseif cn == "PointLight" or cn == "SpotLight" or cn == "SurfaceLight" then
-                local ok, val = pcall(function() return obj.Shadows end)
-                if ok and val then
-                    table.insert(doorsBoostBackup, { o = obj, p = "Shadows", v = true })
-                    pcall(function() obj.Shadows = false end)
-                end
-                -- 5.27: лампы гасим ЦЕЛИКОМ (главный пожиратель FPS в DOORS)
-                local okE, valE = pcall(function() return obj.Enabled end)
-                if doorsBoostCfg.lampOff and okE and valE then -- 5.28: параметр
-                    table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
-                    pcall(function() obj.Enabled = false end)
+                if doorsBoostIsGuiding(obj) then
+                    -- 5.37: голубое СВЕЧЕНИЕ Путеводного Света не трогаем (ни тени, ни сам свет)
+                else
+                    local ok, val = pcall(function() return obj.Shadows end)
+                    if ok and val then
+                        table.insert(doorsBoostBackup, { o = obj, p = "Shadows", v = true })
+                        pcall(function() obj.Shadows = false end)
+                    end
+                    -- 5.27: лампы гасим ЦЕЛИКОМ (главный пожиратель FPS в DOORS)
+                    local okE, valE = pcall(function() return obj.Enabled end)
+                    if doorsBoostCfg.lampOff and okE and valE then -- 5.28: параметр
+                        table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
+                        pcall(function() obj.Enabled = false end)
+                    end
                 end
             end
         end
@@ -4609,15 +4616,19 @@ local function doorsBoostMuteNew(obj)
             end
         end
     elseif cn == "PointLight" or cn == "SpotLight" or cn == "SurfaceLight" then
-        local ok, val = pcall(function() return obj.Shadows end)
-        if ok and val then
-            table.insert(doorsBoostBackup, { o = obj, p = "Shadows", v = true })
-            pcall(function() obj.Shadows = false end)
-        end
-        local okE, valE = pcall(function() return obj.Enabled end)
-        if doorsBoostCfg.lampOff and okE and valE then -- 5.28: параметр
-            table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
-            pcall(function() obj.Enabled = false end)
+        if doorsBoostIsGuiding(obj) then
+            -- 5.37: голубое СВЕЧЕНИЕ Путеводного Света не трогаем (ни тени, ни сам свет)
+        else
+            local ok, val = pcall(function() return obj.Shadows end)
+            if ok and val then
+                table.insert(doorsBoostBackup, { o = obj, p = "Shadows", v = true })
+                pcall(function() obj.Shadows = false end)
+            end
+            local okE, valE = pcall(function() return obj.Enabled end)
+            if doorsBoostCfg.lampOff and okE and valE then -- 5.28: параметр
+                table.insert(doorsBoostBackup, { o = obj, p = "Enabled", v = true })
+                pcall(function() obj.Enabled = false end)
+            end
         end
     elseif cn == "MeshPart" then
         local okT, valT = pcall(function() return obj.TextureID end)
@@ -6291,7 +6302,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.36 BETA loaded.")
+    print("[HUB UI] ✅ 5.37 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
