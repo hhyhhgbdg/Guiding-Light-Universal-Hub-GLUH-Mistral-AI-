@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.39 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.40 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.39 BETA",
+    Version = "5.40 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.39: ОХОТА НА ЗВОН: раз звон Путеводного Света всё равно пропадает — значит его имя не попадает в белый список. Теперь «Диагностика звуков» ГЛУШИТ и ПОКАЗЫВАЕТ одновременно: каждое остановленное уведомлением 🔇/🎼 с настоящим именем. Включи диагностику + «Глушить звуки мира», встань у ключа и пришли мне ПОСЛЕДНИЕ уведомления — имя звона будет прямо в них, и я внесу его в защиту Света.\n" ..
+    llbl.Text = "• 5.40: ЛОВУШКА НА ЗВОН (спасибо за идею с консолью!): игра переиспользует старые звуковые объекты — звон успевает прозвенеть между проверками. Теперь мы цепляемся к событию Played КАЖДОГО звука и срабатываем в сам момент запуска. Плюс всё пишется в ДЕВ-КОНСОЛЬ Roblox (меню → F9) строками [GLUH-ЗВУК] «имя» ← «родитель» — без ограничений. Встань у ключа с включёнными «Глушить звуки мира» и «Диагностикой», потом открой консоль и пришли скрин строк [GLUH-ЗВУК].\n" ..
+    "• 5.39: ОХОТА НА ЗВОН: раз звон Путеводного Света всё равно пропадает — значит его имя не попадает в белый список. Теперь «Диагностика звуков» ГЛУШИТ и ПОКАЗЫВАЕТ одновременно: каждое остановленное уведомлением 🔇/🎼 с настоящим именем. Включи диагностику + «Глушить звуки мира», встань у ключа и пришли мне ПОСЛЕДНИЕ уведомления — имя звона будет прямо в них, и я внесу его в защиту Света.\n" ..
     "• 5.38: ТИХИЙ РЕЖИМ: «Глушить звуки мира» теперь глушит ВСЕ звуки DOORS — эмбиент отеля, гром, двери, подсказки, — КРОМЕ звуков Путеводного Света (они определяются по защищённым именам help/helpfullight/lightattach/guiding, спасибо диагностике 🔇). Звуки-предупреждения опасности Rush/Ambush/Screech ТОЖЕ остаются слышны — без них не выжить; если хочешь глушить и их — скажи, сделаю отдельный тумблер.\n" ..
     "• 5.37: НАЙДЕНА ПРИЧИНА: у Путеводного Света в DOORS частицы называются «HelpParticle», а контейнеры — «HelpfulLight» и «LightAttach» (нашёл через диагностику 🔇). Ни в одном имени нет слова «guiding», поэтому бустер гасил звёздочки Света и глушал звук рядом с ними. Теперь защита Света узнаёт имена help/helpfullight/lightattach — звон у ключей и голубые звёздочки работают с включённым бустером БЕЗ диагностического тумблера. Также защищено СВЕЧЕНИЕ: источники голубого света под HelpfulLight/LightAttach больше не гасятся (даже с «Гасить лампы») и не теряют тени.\n" ..
     "• 5.36: ДИАГНОСТИКА v2: 1) Тумблер «Диагностика звуков» теперь ловит КАЖДЫЙ НОВЫЙ звук (🎼), даже если он ещё не запелся — звон Путеводного Света у ключей короткий, раньше мы его просто не успевали увидеть. 2) Частицы в режиме диагностики БОЛЬШЕ НЕ глушатся, а всё, что бустер заглушил бы, приходит уведомлением 🔇 с настоящим именем — голубые звёздочки Света вернутся, а их имена я внесу в защиту. Подойди к ключу с тумблером диагностики и пришли мне текст 🎼/🔇 уведомлений.\n" ..
@@ -4341,6 +4342,49 @@ end
 
 -- 5.35: true, если звук играет РЯДОМ с игроком (< 50 studs) или позицию понять нельзя — подсказки Света не глушим
 local doorsSndDiagSeen = {}
+
+-- 5.40: ловушка звона — событие Played срабатывает ИМЕННО в момент запуска звука (звон Света больше не проскочит)
+local function doorsBoostHookSound(obj)
+    if obj:GetAttribute("GLUHHooked") then return end
+    pcall(function() obj:SetAttribute("GLUHHooked", true) end)
+    pcall(function()
+        obj.Played:Connect(function()
+            if not doorsBoostOn or not doorsBoostCfg.soundOff then return end
+            local isW = false
+            local nmH = string.lower(tostring(obj.Name))
+            if string.find(nmH, "rush", 1, true) or string.find(nmH, "ambush", 1, true) or string.find(nmH, "screech", 1, true) or doorsBoostIsGuiding(obj) then
+                isW = true
+            end
+            if not isW then
+                local pA = obj.Parent
+                local hops = 0
+                while pA and pA ~= workspace and hops < 6 do
+                    local pnm = string.lower(tostring(pA.Name))
+                    if string.find(pnm, "rush", 1, true) or string.find(pnm, "ambush", 1, true) or string.find(pnm, "screech", 1, true) then
+                        isW = true
+                        break
+                    end
+                    pA = pA.Parent
+                    hops = hops + 1
+                end
+            end
+            -- 5.40: в ДЕВ-КОНСОЛЬ (F9) пишем ВСЕГДА и БЕЗ троттлинга — так точно найдём звон
+            print("[GLUH-ЗВУК] «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "»" .. (isW and " · ЗАЩИЩЁН (Свет/опасность)" or " · заглушен"))
+            if not isW then
+                table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
+                pcall(function() obj:Stop() end)
+                if doorsBoostCfg.sndDiag then
+                    local keyS = tostring(obj.Name) .. "|" .. tostring(obj.Parent and obj.Parent.Name or "?")
+                    if not doorsSndDiagSeen[keyS] or tick() - doorsSndDiagSeen[keyS] > 30 then
+                        doorsSndDiagSeen[keyS] = tick()
+                        notify("🔇 «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "» · остановлен", "Warn")
+                    end
+                end
+            end
+        end)
+    end)
+end
+
 local function doorsBoostSoundNear(obj)
     local myCh = Players.LocalPlayer and Players.LocalPlayer.Character
     local myRoot = myCh and myCh:FindFirstChild("HumanoidRootPart")
@@ -4492,6 +4536,7 @@ local function doorsBoostDeepScan()
                     end
                 end
             elseif cn == "Sound" then
+                doorsBoostHookSound(obj) -- 5.40: ловим момент запуска (звон Света)
                 -- 5.28: глушим звуки мира (по параметру)
                 if doorsBoostCfg.soundOff then
                     -- 5.32: Rush/Ambush/Screech НЕ глушим — проверяем имя звука И всю цепочку родителей (модель сущности)
@@ -4659,6 +4704,7 @@ local function doorsBoostMuteNew(obj)
             end
         end
     elseif cn == "Sound" then
+        doorsBoostHookSound(obj) -- 5.40: ловим момент запуска (звон Света)
         -- 5.28: звуки мира глушим сразу (по параметру)
         if doorsBoostCfg.soundOff then
             -- 5.32: Rush/Ambush/Screech НЕ глушим — проверяем имя звука И всю цепочку родителей (модель сущности)
@@ -5506,7 +5552,7 @@ Developer: Vibe Code (Mistral AI)]]
         addSet("Прятать ники игроков", "Имена и здоровье над головами других игроков не рисуются.", "namesOff")
         addSet("Прятать аксессуары чужих", "Шляпы, волосы и другие аксессуары других игроков скрываются — в Отеле с игроками это большой прирост FPS. Твой персонаж не трогается.", "charSimplify")
         addSet("Глушить звуки мира", "5.38: глушит ВСЕ звуки DOORS — эмбиент отеля, гром, двери, подсказки. ОСТАЮТСЯ только звуки Путеводного Света (звон, подсказки) и предупреждения опасности Rush/Ambush/Screech.", "soundOff")
-        addSet("Диагностика звуков", "5.39: ГЛУШИТ и показывает одновременно — каждое уведомление 🔇/🎼 это звук, который бустер остановил. Включи её вместе с «Глушить звуки мира», встань у ключа и пришли мне ПОСЛЕДНИЕ уведомления — найду в них звон Света.", "sndDiag")
+        addSet("Диагностика звуков", "5.40: ловим КАЖДЫЙ запуск звука в момент, когда он стартует. Всё пишется в дев-консоль Roblox (меню → F9): строки [GLUH-ЗВУК] «имя» ← «родитель». Встань у ключа, потом открой консоль и пришли скрин строк [GLUH-ЗВУК] — так мы точно найдём звон Света.", "sndDiag")
 
         wx.Activated:Connect(function()
             pcall(function() win:Destroy() end)
@@ -6310,7 +6356,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.39 BETA loaded.")
+    print("[HUB UI] ✅ 5.40 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
