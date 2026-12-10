@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.44 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.45 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.44 BETA",
+    Version = "5.45 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.44: ID ЗВУКА В ЛОГЕ (спасибо за гипотезу про ключ!): почти все звуки называются одинаково «PlaySound» — имя не различает их. Теперь в каждой строке [GLUH-ЗВУК] пишется id (уникальный номер аудиофайла) и цепочка родителей (у хука) — вида «имя» ← «родитель» · id: rbxassetid://… · цепочка: Ключ > Комната. Так мы увидим, звук ли это ключа/предмета, и найдём звон. Встань у ключа, услышь звон, открой консоль (F9 → Log/Client) и пришли строки [GLUH-ЗВУК] вокруг этого момента.\n" ..
+    llbl.Text = "• 5.45: НОВАЯ ФУНКЦИЯ — SPEED BYPASS: скорость в ДОРС без отката античитом. Обычный спидхак (WalkSpeed) античит сразу телепортирует назад; здесь WalkSpeed НЕ трогаем — персонаж двигается мелкими шагами каждый кадр, со случайным джиттером и микро-паузами, средняя скорость за окно проверки остаётся низкой. В панели ДОРС две новые строки: «⚡ Speed Bypass» (ВКЛ/ВЫКЛ прямо на строке) и «⚡ Сила разгона» (кнопка «Сменить»: ×1.25 → ×1.5 → ×2 → ×2.5 → ×3). Начни с ×1.25–×1.5; если откатывает — снизь силу.\n" ..
+    "• 5.44: ID ЗВУКА В ЛОГЕ (спасибо за гипотезу про ключ!): почти все звуки называются одинаково «PlaySound» — имя не различает их. Теперь в каждой строке [GLUH-ЗВУК] пишется id (уникальный номер аудиофайла) и цепочка родителей (у хука) — вида «имя» ← «родитель» · id: rbxassetid://… · цепочка: Ключ > Комната. Так мы увидим, звук ли это ключа/предмета, и найдём звон. Встань у ключа, услышь звон, открой консоль (F9 → Log/Client) и пришли строки [GLUH-ЗВУК] вокруг этого момента.\n" ..
     "• 5.43: ГЛАВНЫЙ ТЕСТ: в консоли за всё время НИ РАЗУ не было звона — значит нужно услышать его вживую и увидеть имя одновременно. Теперь «Диагностика звуков» НЕ глушит НИЧЕГО: все звуки играют, а консоль в этот же момент пишет [GLUH-ЗВУК] «имя» ← «родитель». Включи диагностику, стой у ключа пока не услышишь звон, открой консоль и пришли строки вокруг этого момента. Плюс новые звуки у дверей тоже логируются (в 17:23 поймали «Door» ← «Attachment» — возможно, это и есть звон!).\n" ..
     "• 5.42: ПОЛНЫЙ ЛОГ В КОНСОЛЬ: теперь КАЖДОЕ диагностическое уведомление (звуки 🔇/🎼 И частицы) дублируется в дев-консоль строками [GLUH-ЗВУК] / [GLUH-ЧАСТИЦА] — даже когда поток уведомлений на экране переполняется, в консоли всё сохраняется. ПЛЮС убран ПОТОК: амбиентные частицы (дым, листья, дождь, искры, огонь, снег) больше не устраивают лавину уведомлений — остаются только необычные. Встань у ключа, открой консоль, прокрути вниз и пришли строки [GLUH-ЗВУК].\n" ..
     "• 5.41: РАСШИРЕНА ЛОВУШКА ЗВУКА: раньше мы следили только за workspace — а звон может играть из SoundService или PlayerGui (в DOORS многие звуки — интерфейсные). Теперь следим за ВСЕМИ четырьмя корнями: workspace, Lighting, SoundService, PlayerGui. ПЛЮС контрольная строка: при включении FPS Boost в консоль пишется [GLUH-ЗВУК] ловушка активна… — если её нет в самом низу консоли, значит хаб не 5.41 или открыта вкладка Server (нужна Client/Log). Встань у ключа, прокрути консоль вниз и пришли скрин строк [GLUH-ЗВУК].\n" ..
@@ -4252,6 +4253,13 @@ local doorsHelpWin = nil -- 5.28: отдельное окно «i» (описа�
 local doorsBoostLiveConn = nil -- 5.27: мгновенная обработка новых объектов
 local doorsBoostLiveQueue = {} -- 5.27: очередь новых объектов
 local doorsBoostOn = false
+
+-- 5.45: Speed Bypass — плавное движение мелкими CFrame-шагами (WalkSpeed НЕ трогаем)
+doorsBypOn = false
+doorsBypMult = 1.5
+doorsBypConn = nil
+doorsBypLastPause = 0
+doorsBypPauseUntil = 0
 local doorsBoostBackup = {}
 local doorsBoostWatchRun = false
 local doorsBoostCullRun = false
@@ -4965,12 +4973,54 @@ local function setDoorsFpsBoost(on)
     end
 end
 
+-- 5.45: SPEED BYPASS — скорость без отката античитом.
+-- WalkSpeed НЕ трогаем: двигаем персонажа сами мелкими шагами (меньше стади за кадр),
+-- со случайным джиттером и микро-паузами — средняя скорость за окно проверки остаётся низкой.
+local function setDoorsSpeedBypass(on)
+    if doorsBypConn then
+        pcall(function() doorsBypConn:Disconnect() end)
+        doorsBypConn = nil
+    end
+    doorsBypOn = on
+    if on then
+        doorsBypLastPause = tick()
+        doorsBypPauseUntil = 0
+        doorsBypConn = RunService.Heartbeat:Connect(function(dt)
+            if not doorsBypOn then return end
+            local ch = LP.Character
+            if not ch then return end
+            local hum = ch:FindFirstChildOfClass("Humanoid")
+            local hrp = ch:FindFirstChild("HumanoidRootPart")
+            if not hum or not hrp or hum.Health <= 0 then return end
+            local mv = hum.MoveDirection
+            if mv.Magnitude < 0.05 then return end
+            local tn = tick()
+            if tn - doorsBypLastPause > 2.5 then -- микро-пауза каждые ~2.5 с — сбрасывает среднюю скорость за окно
+                doorsBypLastPause = tn
+                doorsBypPauseUntil = tn + 0.12
+            end
+            if tn < doorsBypPauseUntil then return end
+            local ws = hum.WalkSpeed
+            if ws < 1 then ws = 16 end
+            local extra = (doorsBypMult - 1) * ws * dt
+            if extra > 0.45 then extra = 0.45 end -- кап на шаг: меньше стади за кадр
+            extra = extra * (0.9 + math.random() * 0.2) -- джиттер: шаг «дрожит», движение не роботное
+            hrp.CFrame = hrp.CFrame + (mv * extra)
+        end)
+        notify("⚡ Speed Bypass ВКЛ: разгон ×" .. tostring(doorsBypMult) .. " мелкими шагами, WalkSpeed не тронута.", "Good")
+    else
+        notify("⚡ Speed Bypass ВЫКЛ: скорость обычная.", "Warn")
+    end
+    return doorsBypOn
+end
+
 local function destroyDoorsPanel()
     if doorsFpsConn then
         pcall(function() doorsFpsConn:Disconnect() end)
         doorsFpsConn = nil
     end
     setDoorsFpsBoost(false)
+    setDoorsSpeedBypass(false) -- 5.45: выключить байпасс скорости при закрытии панели
     if doorsBoostWin then -- 5.25: закрыть и окно бустера
         pcall(function() doorsBoostWin:Destroy() end)
         doorsBoostWin = nil
@@ -5705,13 +5755,44 @@ Developer: Vibe Code (Mistral AI)]]
         ab.ZIndex = 903
         ab.Parent = card
         local ac = Instance.new("UICorner"); ac.CornerRadius = UDim.new(0, 8); ac.Parent = ab
-        ab.Activated:Connect(function()
-            if act then pcall(act) end
-        end)
+        if kind == "tumbler" then -- 5.45: кнопка ВКЛ/ВЫКЛ прямо на строке
+            ab.Text = doorsBypOn and "ВЫКЛ" or "ВКЛ"
+            ab.Activated:Connect(function()
+                local okB, newB = pcall(act)
+                if okB and type(newB) == "boolean" then
+                    ab.Text = newB and "ВЫКЛ" or "ВКЛ"
+                end
+            end)
+        elseif kind == "cycle" then -- 5.45: кнопка смены силы разгона
+            ab.Text = "Сменить"
+            ab.Activated:Connect(function()
+                local okM, newM = pcall(act)
+                if okM and type(newM) == "number" then
+                    lbl.Text = "⚡ Сила разгона ×" .. tostring(newM)
+                end
+            end)
+        else
+            ab.Activated:Connect(function()
+                if act then pcall(act) end
+            end)
+        end
     end
 
     -- 5.29: ОДНА строка функции — тумблер-строка и отдельная строка настроек убраны
     addFuncRow(1, "🔥 FPS Бустер", "FPS БУСТЕР: гасит лампы и тени, туман, пост-эффекты, частицы, чистит текстуры и материалы дальних комнат, мгновенно глушит эффекты новых комнат, прячет ники и аксессуары чужих игроков, снимает лимит кадров. «Открыть» — окошко FPS с живым счётчиком и тумблером буста. ⚙ — параметры буста. «i» — это описание.", "boost", openBoosterWindow)
+    addFuncRow(2, "⚡ Speed Bypass", "SPEED BYPASS (5.45): скорость в ДОРС без отката античитом. Обычный спидхак (WalkSpeed) античит ДОРС сразу телепортирует назад. Здесь WalkSpeed НЕ трогается ВООБЩЕ — персонаж двигается мелкими невидимыми шагами каждый кадр, со случайным джиттером (размер шага «дрожит») и микро-паузами каждые ~2.5 с — средняя скорость за окно проверки античита остаётся низкой. Кнопка ВКЛ/ВЫКЛ прямо на строке. Силу разгона меняет строка «Сила разгона». Если тебя всё равно откатывает — снизь силу.", "tumbler", function()
+        return setDoorsSpeedBypass(not doorsBypOn)
+    end)
+    addFuncRow(3, "⚡ Сила разгона ×1.5", "СИЛА РАЗГОНА (5.45): множитель ДОПОЛНИТЕЛЬНОЙ скорости сверху твоей обычной ходьбы. ×1.25 — почти незаметно для античита, ×3 — очень быстро и рискованно. Кнопка «Сменить» перебирает ×1.25 → ×1.5 → ×2 → ×2.5 → ×3. Работает вместе с тумблером «Speed Bypass». Если античит начал откатывать — снизь силу и подожди пару секунд.", "cycle", function()
+        local listM = {1.25, 1.5, 2, 2.5, 3}
+        local idx = 2
+        for i, m in ipairs(listM) do
+            if math.abs(m - doorsBypMult) < 0.01 then idx = i end
+        end
+        doorsBypMult = listM[(idx % #listM) + 1]
+        notify("⚡ Сила разгона: ×" .. tostring(doorsBypMult), "Good")
+        return doorsBypMult
+    end)
     local head = Instance.new("TextLabel")
     head.Name = "DoorsHead"
     head.Size = UDim2.new(1, -60, 0, 26)
@@ -6419,7 +6500,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.44 BETA loaded.")
+    print("[HUB UI] ✅ 5.45 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
