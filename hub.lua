@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.42 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.43 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.42 BETA",
+    Version = "5.43 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.42: ПОЛНЫЙ ЛОГ В КОНСОЛЬ: теперь КАЖДОЕ диагностическое уведомление (звуки 🔇/🎼 И частицы) дублируется в дев-консоль строками [GLUH-ЗВУК] / [GLUH-ЧАСТИЦА] — даже когда поток уведомлений на экране переполняется, в консоли всё сохраняется. ПЛЮС убран ПОТОК: амбиентные частицы (дым, листья, дождь, искры, огонь, снег) больше не устраивают лавину уведомлений — остаются только необычные. Встань у ключа, открой консоль, прокрути вниз и пришли строки [GLUH-ЗВУК].\n" ..
+    llbl.Text = "• 5.43: ГЛАВНЫЙ ТЕСТ: в консоли за всё время НИ РАЗУ не было звона — значит нужно услышать его вживую и увидеть имя одновременно. Теперь «Диагностика звуков» НЕ глушит НИЧЕГО: все звуки играют, а консоль в этот же момент пишет [GLUH-ЗВУК] «имя» ← «родитель». Включи диагностику, стой у ключа пока не услышишь звон, открой консоль и пришли строки вокруг этого момента. Плюс новые звуки у дверей тоже логируются (в 17:23 поймали «Door» ← «Attachment» — возможно, это и есть звон!).\n" ..
+    "• 5.42: ПОЛНЫЙ ЛОГ В КОНСОЛЬ: теперь КАЖДОЕ диагностическое уведомление (звуки 🔇/🎼 И частицы) дублируется в дев-консоль строками [GLUH-ЗВУК] / [GLUH-ЧАСТИЦА] — даже когда поток уведомлений на экране переполняется, в консоли всё сохраняется. ПЛЮС убран ПОТОК: амбиентные частицы (дым, листья, дождь, искры, огонь, снег) больше не устраивают лавину уведомлений — остаются только необычные. Встань у ключа, открой консоль, прокрути вниз и пришли строки [GLUH-ЗВУК].\n" ..
     "• 5.41: РАСШИРЕНА ЛОВУШКА ЗВУКА: раньше мы следили только за workspace — а звон может играть из SoundService или PlayerGui (в DOORS многие звуки — интерфейсные). Теперь следим за ВСЕМИ четырьмя корнями: workspace, Lighting, SoundService, PlayerGui. ПЛЮС контрольная строка: при включении FPS Boost в консоль пишется [GLUH-ЗВУК] ловушка активна… — если её нет в самом низу консоли, значит хаб не 5.41 или открыта вкладка Server (нужна Client/Log). Встань у ключа, прокрути консоль вниз и пришли скрин строк [GLUH-ЗВУК].\n" ..
     "• 5.40: ЛОВУШКА НА ЗВОН (спасибо за идею с консолью!): игра переиспользует старые звуковые объекты — звон успевает прозвенеть между проверками. Теперь мы цепляемся к событию Played КАЖДОГО звука и срабатываем в сам момент запуска. Плюс всё пишется в ДЕВ-КОНСОЛЬ Roblox (меню → F9) строками [GLUH-ЗВУК] «имя» ← «родитель» — без ограничений. Встань у ключа с включёнными «Глушить звуки мира» и «Диагностикой», потом открой консоль и пришли скрин строк [GLUH-ЗВУК].\n" ..
     "• 5.39: ОХОТА НА ЗВОН: раз звон Путеводного Света всё равно пропадает — значит его имя не попадает в белый список. Теперь «Диагностика звуков» ГЛУШИТ и ПОКАЗЫВАЕТ одновременно: каждое остановленное уведомлением 🔇/🎼 с настоящим именем. Включи диагностику + «Глушить звуки мира», встань у ключа и пришли мне ПОСЛЕДНИЕ уведомления — имя звона будет прямо в них, и я внесу его в защиту Света.\n" ..
@@ -4371,16 +4372,16 @@ local function doorsBoostHookSound(obj)
                 end
             end
             -- 5.40: в ДЕВ-КОНСОЛЬ (F9) пишем ВСЕГДА и БЕЗ троттлинга — так точно найдём звон
-            print("[GLUH-ЗВУК] «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "»" .. (isW and " · ЗАЩИЩЁН (Свет/опасность)" or " · заглушен"))
-            if not isW then
+            print("[GLUH-ЗВУК] «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "»" .. (isW and " · ЗАЩИЩЁН (Свет/опасность)" or (doorsBoostCfg.sndDiag and " · ИГРАЕТ (диагностика не глушит)" or " · заглушен"))) -- 5.43
+            if not isW and not doorsBoostCfg.sndDiag then -- 5.43: в диагностике НЕ глушим — слушаем звон и ловим его имя
                 table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
                 pcall(function() obj:Stop() end)
-                if doorsBoostCfg.sndDiag then
-                    local keyS = tostring(obj.Name) .. "|" .. tostring(obj.Parent and obj.Parent.Name or "?")
-                    if not doorsSndDiagSeen[keyS] or tick() - doorsSndDiagSeen[keyS] > 30 then
-                        doorsSndDiagSeen[keyS] = tick()
-                        notify("🔇 «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "» · остановлен", "Warn")
-                    end
+            end
+            if doorsBoostCfg.sndDiag then
+                local keyS = tostring(obj.Name) .. "|" .. tostring(obj.Parent and obj.Parent.Name or "?")
+                if not doorsSndDiagSeen[keyS] or tick() - doorsSndDiagSeen[keyS] > 30 then
+                    doorsSndDiagSeen[keyS] = tick()
+                    notify("🎼 «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "»" .. (isW and " · ЗАЩИЩЁН" or " · играет"), "Warn")
                 end
             end
         end)
@@ -4598,15 +4599,13 @@ local function doorsBoostDeepScan()
                     local ok8, pl8 = pcall(function() return obj.IsPlaying end)
                     local ok9, lp9 = pcall(function() return obj.Looped end)
                     if doorsBoostCfg.sndDiag then
-                        -- 5.42: диагностика + глушение ОДНОВРЕМЕННО; в консоль пишем КАЖДЫЙ случай (без троттлинга)
-                        if not isWarn and ok8 and pl8 then
-                            table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
-                            pcall(function() obj:Stop() end)
-                            print("[GLUH-ЗВУК] «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "» · остановлен (скан)")
+                        -- 5.43: диагностика НЕ глушит — все звуки играют, консоль пишет имя КАЖДОГО (звон найдём по имени)
+                        if ok8 and pl8 then
+                            print("[GLUH-ЗВУК] «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "»" .. (isWarn and " · ЗАЩИЩЁН" or " · играет (скан)"))
                             local keyS = tostring(obj.Name) .. "|" .. tostring(obj.Parent and obj.Parent.Name or "?")
                             if not doorsSndDiagSeen[keyS] or tick() - doorsSndDiagSeen[keyS] > 30 then
                                 doorsSndDiagSeen[keyS] = tick()
-                                notify("🔇 «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "» · остановлен", "Warn")
+                                notify("🎼 «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "» · играет", "Warn")
                             end
                         end
                     elseif not isWarn then
@@ -4678,6 +4677,10 @@ end
 -- 5.27: мгновенное глушение НОВОГО объекта
 local function doorsBoostMuteNew(obj)
     local cn = obj.ClassName
+    local nmM = string.lower(tostring(obj.Name))
+    if string.find(nmM, "help", 1, true) or string.find(nmM, "lightattach", 1, true) or string.find(nmM, "guiding", 1, true) then
+        print("[GLUH-СВЕТ] «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "» · появился (Свет рядом) — 5.43")
+    end
     if cn == "Decal" or cn == "Texture" then
         local ok, val = pcall(function() return obj.Transparency end)
         if doorsBoostCfg.texOff and ok and val == 0 then -- 5.28: параметр
@@ -4771,16 +4774,12 @@ local function doorsBoostMuteNew(obj)
             local okP, plP = pcall(function() return obj.IsPlaying end)
             local okQ, lpQ = pcall(function() return obj.Looped end)
             if doorsBoostCfg.sndDiag then
-                -- 5.39: диагностика + глушение ОДНОВРЕМЕННО: показываем КАЖДЫЙ новый звук (🎼) и останавливаем (🔇), кроме Света/предупреждений
-                if not isWarn and okP and plP then
-                    table.insert(doorsBoostBackup, { o = obj, p = "Playing", v = true })
-                    pcall(function() obj:Stop() end)
-                end
-                print("[GLUH-ЗВУК] «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "»" .. (isWarn and " · ЗАЩИЩЁН (новый)" or " · остановлен (новый)"))
+                -- 5.43: диагностика НЕ глушит — только лог и уведомления
+                print("[GLUH-ЗВУК] «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "»" .. (isWarn and " · ЗАЩИЩЁН (новый)" or " · появился (играет?)"))
                 local keyS = tostring(obj.Name) .. "|" .. tostring(obj.Parent and obj.Parent.Name or "?")
                 if not doorsSndDiagSeen[keyS] or tick() - doorsSndDiagSeen[keyS] > 30 then
                     doorsSndDiagSeen[keyS] = tick()
-                    notify("🎼 «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "»" .. (isWarn and " · ЗАЩИЩЁН" or " · остановлен"), "Warn")
+                    notify("🎼 «" .. tostring(obj.Name) .. "» ← «" .. tostring(obj.Parent and obj.Parent.Name or "?") .. "» · появился", "Warn")
                 end
             elseif not isWarn then
                 -- 5.38: глушим ВСЁ, КРОМЕ Путеводного Света (защита в isWarn) и предупреждений Rush/Ambush/Screech
@@ -6400,7 +6399,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.42 BETA loaded.")
+    print("[HUB UI] ✅ 5.43 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
