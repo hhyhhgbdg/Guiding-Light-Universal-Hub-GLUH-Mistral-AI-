@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.52 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.53 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.52 BETA",
+    Version = "5.53 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.52: АВТОХОДЬБА 2.0 (твоя идея доработана!): персонаж больше не лезет в стены — скрипт сканирует комнату и строит настоящий МАРШРУТ вокруг препятствий (поиск пути Roblox), идёт честной походкой со скоростью обычной ходьбы. ЗАПЕРТАЯ ДВЕРЬ: если дверь на замке — сперва сам идёт к ключу, потом к двери. «Прыжок к двери» убран по твоему правилу (90% ТП-шит). В панели: FPS Бустер + Автоходьба.\n" ..
+    llbl.Text = "• 5.53: ФИКС АВТОХОДЬБЫ (стояла на месте!): причина найдена — штатное управление Roblox каждый кадр перекрывало команду идти (конфликт двух систем). Теперь на время автоходьбы хаб бережно усыпляет штатный контроллер и ведёт персонажа сам: маршрут вокруг стен, запертая дверь — сперва к ключу (всё из 5.52). Выключишь — управление вернётся. Диагностика в дев-консоли (F9): тег [GLUH-АВТО].\n" ..
+    "• 5.52: АВТОХОДЬБА 2.0 (твоя идея доработана!): персонаж больше не лезет в стены — скрипт сканирует комнату и строит настоящий МАРШРУТ вокруг препятствий (поиск пути Roblox), идёт честной походкой со скоростью обычной ходьбы. ЗАПЕРТАЯ ДВЕРЬ: если дверь на замке — сперва сам идёт к ключу, потом к двери. «Прыжок к двери» убран по твоему правилу (90% ТП-шит). В панели: FPS Бустер + Автоходьба.\n" ..
     "• 5.51: НОВАЯ ФУНКЦИЯ — АВТОХОДЬБА К ДВЕРИ (твоя идея!): раз телепорты античит рвёт, персонаж идёт к двери САМ — со скоростью обычной ходьбы (16), прямым курсом, комната за комнатой, пока не выключишь. Для античита это выглядит как обычная ходьба: скорость та же, никаких скачков — ТП нет. Новая строка «🚶 Автоходьба» — ВКЛ/ВЫКЛ прямо на строке. Дошёл до двери — открой её, и он сам пойдёт к следующей. «Прыжок» остался рядом — короткие рывки 12–14 стади.\n" ..
     "• 5.50: ПРЫЖОК СТАЛ КОРОТКИМ РЫВКОМ: по твоему тесту длинные телепорты античит DOORS откатывает в 90% случаев (иногда проходит — значит, порог рядом). Теперь прыжок летит НЕ через всю комнату, а на 12–14 стади в сторону двери — меньше порога детекта, проходит чаще. Дверь ближе 15 стади — приземляемся прямо у неё. Плюс кулдаун 1.2 с между прыжками (подряд жать нельзя) и лёгкий случайный сдвиг точки посадки — каждый прыжок чуть другой. Комната теперь за 2–3 нажатия вместо одного. Если и короткие рывки откатывает чаще, чем проходят — скажи, уберу по правилу.\n" ..
     "• 5.49: ЧИСТКА ХАБА: убраны функции скорости, которые античит DOORS рвёт на любом значении (по твоему тесту): «Speed Bypass» (CFrame-шаги), «Сила разгона» и «Легит-скорость» — хаб не должен держать мёртвые кнопки. Остались: «🔥 FPS Бустер» и «🚪 Прыжок к двери» (5.48 — протестируй его: кнопка «Прыжок» телепортирует к выходной двери комнаты, комната за нажатие). Если и Прыжок ТП-шит — скажи, уберу и его.\n" ..
@@ -5043,6 +5044,24 @@ local function doorsIsDoorLocked(dpart)
     return false
 end
 
+-- 5.53: ШТАТНОЕ УПРАВЛЕНИЕ ПЕРЕКРЫВАЕТ MoveTo! PlayerModule каждый кадр зовёт
+-- Humanoid:Move и сбрасывает нашу команду — поэтому 5.52 стояла на месте.
+-- На время автоходьбы усыпляем штатный контроллер, при ВЫКЛ возвращаем.
+local doorsCtrl = nil
+local function doorsSetControls(enable)
+    pcall(function()
+        local ps = LP:FindFirstChildOfClass("PlayerScripts")
+        local pm = ps and ps:FindFirstChild("PlayerModule")
+        if pm then
+            local okC, ctrl = pcall(function() return require(pm):GetControls() end)
+            if okC and ctrl then
+                doorsCtrl = ctrl
+                if enable then ctrl:Enable() else ctrl:Disable() end
+            end
+        end
+    end)
+end
+
 -- 5.52: АВТОХОДЬБА 2.0 (идея пользователя) — сканируем комнату и строим НАСТОЯЩИЙ МАРШРУТ
 -- вокруг стен/мебели (PathfindingService), идём честной походкой humanoid:MoveTo.
 -- Запертая дверь — сперва маршрут до ключа, потом до двери.
@@ -5053,6 +5072,15 @@ local function setDoorsAutoWalk(on)
     end
     doorsAutoOn = on
     if on then
+        doorsSetControls(false) -- 5.53: штатное управление спит, иначе перекрывает MoveTo
+        local lastLog = {}
+        local function alog(k, msg)
+            if tick() - (lastLog[k] or 0) > 2 then
+                lastLog[k] = tick()
+                print("[GLUH-АВТО] " .. msg)
+            end
+        end
+        alog("on", "автоходьба запущена, управление переключено на хаб")
         doorsAutoConn = tSpawn(function()
             local PFS = game:GetService("PathfindingService")
             while doorsAutoOn do
@@ -5060,10 +5088,12 @@ local function setDoorsAutoWalk(on)
                 local hum = ch and ch:FindFirstChildOfClass("Humanoid")
                 local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
                 if not hum or not hrp or hum.Health <= 0 then
+                    alog("char", "персонаж не найден/мёртв — жду")
                     tWait(0.5)
                 else
                     local dpart = doorsFindExitDoor()
                     if not dpart then
+                        alog("door", "дверь не найдена — жду")
                         tWait(0.5)
                     else
                         local target = dpart.Position + Vector3.new(0, 2, 0)
@@ -5081,6 +5111,7 @@ local function setDoorsAutoWalk(on)
                             end
                         end
                         local dH = Vector3.new(target.X - hrp.Position.X, 0, target.Z - hrp.Position.Z)
+                        alog("goal", "цель: " .. (tgtIsKey and "КЛЮЧ" or "дверь") .. ", дистанция " .. tostring(math.floor(dH.Magnitude + 0.5)) .. " стади")
                         if dH.Magnitude < 2.5 then
                             if tgtIsKey then
                                 -- ключ взят — дальше сама целится в дверь
@@ -5094,15 +5125,21 @@ local function setDoorsAutoWalk(on)
                                 p:ComputeAsync(hrp.Position, target)
                                 return p
                             end)
+                            alog("path", "путь: " .. tostring(okP and path and path.Status.Name or "ОШИБКА"))
                             if okP and path and path.Status == Enum.PathStatus.Success then
-                                for _, wp in ipairs(path:GetWaypoints()) do
+                                local wps = path:GetWaypoints()
+                                for i, wp in ipairs(wps) do
                                     if not doorsAutoOn then break end
                                     if wp.Action == Enum.PathWaypointAction.Jump then
                                         pcall(function() hum.Jump = true end)
                                     end
+                                    alog("move", "иду: точка " .. tostring(i) .. "/" .. tostring(#wps))
                                     hum:MoveTo(wp.Position)
                                     local reached = hum.MoveToFinished:Wait()
-                                    if not reached then break end -- застряли — пересчитаем маршрут
+                                    if not reached then
+                                        alog("stuck", "не дошёл до точки — пересчитаю маршрут")
+                                        break -- застряли — пересчитаем маршрут
+                                    end
                                 end
                             else
                                 -- маршрута нет — идём напрямик (тоже честно, через MoveTo)
@@ -5117,6 +5154,7 @@ local function setDoorsAutoWalk(on)
         end)
         notify("🚶 Автоходьба ВКЛ: строит маршрут вокруг стен; запертая дверь — сперва к ключу.", "Good")
     else
+        doorsSetControls(true) -- 5.53: вернуть штатное управление
         notify("🚶 Автоходьба ВЫКЛ.", "Warn")
     end
     return doorsAutoOn
@@ -5881,7 +5919,7 @@ Developer: Vibe Code (Mistral AI)]]
 
     -- 5.29: ОДНА строка функции — тумблер-строка и отдельная строка настроек убраны
     addFuncRow(1, "🔥 FPS Бустер", "FPS БУСТЕР: гасит лампы и тени, туман, пост-эффекты, частицы, чистит текстуры и материалы дальних комнат, мгновенно глушит эффекты новых комнат, прячет ники и аксессуары чужих игроков, снимает лимит кадров. «Открыть» — окошко FPS с живым счётчиком и тумблером буста. ⚙ — параметры буста. «i» — это описание.", "boost", openBoosterWindow)
-    addFuncRow(2, "🚶 Автоходьба: выкл", "АВТОХОДЬБА 2.0 (5.52 — твоя идея доработана!): скрипт сканирует комнату и строит НАСТОЯЩИЙ МАРШРУТ вокруг стен и мебели (поиск пути Roblox) — персонаж больше не лезет в стены. Идёт честной походкой со скоростью обычной ходьбы: для античита это обычное движение, никаких скачков, ТП нет. ЗАПЕРТАЯ ДВЕРЬ: если дверь на замке — скрипт сам найдёт ключ в комнате, сперва поведёт к нему, потом к двери. Дошёл до двери — открой её, и он пойдёт к следующей. ВКЛ/ВЫКЛ прямо на строке.", "tumbler", function()
+    addFuncRow(2, "🚶 Автоходьба: выкл", "АВТОХОДЬБА 2.0 (5.52 — твоя идея доработана!): скрипт сканирует комнату и строит НАСТОЯЩИЙ МАРШРУТ вокруг стен и мебели (поиск пути Roblox) — персонаж больше не лезет в стены. Идёт честной походкой со скоростью обычной ходьбы: для античита это обычное движение, никаких скачков, ТП нет. ЗАПЕРТАЯ ДВЕРЬ: если дверь на замке — скрипт сам найдёт ключ в комнате, сперва поведёт к нему, потом к двери. Дошёл до двери — открой её, и он пойдёт к следующей. На время автоходьбы твой джойстик спит (персонажем рулит хаб) — выключи, чтобы вернуть управление.", "tumbler", function()
         return setDoorsAutoWalk(not doorsAutoOn)
     end)
     local head = Instance.new("TextLabel")
@@ -6591,7 +6629,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.52 BETA loaded.")
+    print("[HUB UI] ✅ 5.53 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
