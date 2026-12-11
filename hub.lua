@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.54 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.55 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.54 BETA",
+    Version = "5.55 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.54: УМНЫЙ ОБХОД (по твоим логам F9!): видно было — поиск пути пишет «NoPath» (маршрут сквозь геометрию DOORS не строится), и персонаж упирался в стену. Теперь, если маршрут не построился, включается запасной режим: короткие шаги к цели, а упёршись — шаг вбок, прыжок, снова вперёд, пока не обойдёт. Бонус: если рядом ключ — хаб сам пробует его схватить. Логи те же: [GLUH-АВТО].\n" ..
+    llbl.Text = "• 5.55: СКОРОСТЬ АВТОХОДЬБЫ (твой фидбек «по миллиметрочку»!): причина — перед каждым шажком скрипт заново запускал тяжёлый поиск пути. Теперь путь ищется редко (кэш, после неудачи раз в 5 с), шаги длиннее (6 стади вместо 3), застревание ловится за 0.35 с, паузы почти убраны — идёт нормальной походкой.\n" ..
+    "• 5.54: УМНЫЙ ОБХОД (по твоим логам F9!): видно было — поиск пути пишет «NoPath» (маршрут сквозь геометрию DOORS не строится), и персонаж упирался в стену. Теперь, если маршрут не построился, включается запасной режим: короткие шаги к цели, а упёршись — шаг вбок, прыжок, снова вперёд, пока не обойдёт. Бонус: если рядом ключ — хаб сам пробует его схватить. Логи те же: [GLUH-АВТО].\n" ..
     "• 5.53: ФИКС АВТОХОДЬБЫ (стояла на месте!): причина найдена — штатное управление Roblox каждый кадр перекрывало команду идти (конфликт двух систем). Теперь на время автоходьбы хаб бережно усыпляет штатный контроллер и ведёт персонажа сам: маршрут вокруг стен, запертая дверь — сперва к ключу (всё из 5.52). Выключишь — управление вернётся. Диагностика в дев-консоли (F9): тег [GLUH-АВТО].\n" ..
     "• 5.52: АВТОХОДЬБА 2.0 (твоя идея доработана!): персонаж больше не лезет в стены — скрипт сканирует комнату и строит настоящий МАРШРУТ вокруг препятствий (поиск пути Roblox), идёт честной походкой со скоростью обычной ходьбы. ЗАПЕРТАЯ ДВЕРЬ: если дверь на замке — сперва сам идёт к ключу, потом к двери. «Прыжок к двери» убран по твоему правилу (90% ТП-шит). В панели: FPS Бустер + Автоходьба.\n" ..
     "• 5.51: НОВАЯ ФУНКЦИЯ — АВТОХОДЬБА К ДВЕРИ (твоя идея!): раз телепорты античит рвёт, персонаж идёт к двери САМ — со скоростью обычной ходьбы (16), прямым курсом, комната за комнатой, пока не выключишь. Для античита это выглядит как обычная ходьба: скорость та же, никаких скачков — ТП нет. Новая строка «🚶 Автоходьба» — ВКЛ/ВЫКЛ прямо на строке. Дошёл до двери — открой её, и он сам пойдёт к следующей. «Прыжок» остался рядом — короткие рывки 12–14 стади.\n" ..
@@ -5083,27 +5084,39 @@ local function setDoorsAutoWalk(on)
         end
         alog("on", "автоходьба запущена, управление переключено на хаб")
         doorsBugSide = 1
-        -- 5.54: короткий шаг с таймаутом (не ждём 8 секунд, если упёрлись)
+        -- 5.55: шаг с ранним детектом застревания — стоим на месте 0.35 с -> сразу «упёрлись»
         local function moveToShort(h, pos, timeout)
-            local done = { f = false, r = false }
-            local conn = nil
-            pcall(function()
-                conn = h.MoveToFinished:Connect(function(reached)
-                    done.f = true
-                    done.r = reached
-                end)
-            end)
-            h:MoveTo(pos)
+            local rp = h.RootPart
+            if not rp then return false end
+            local lastPos = rp.Position
+            local lastMove = tick()
+            pcall(function() h:MoveTo(pos) end)
             local t0 = tick()
-            while not done.f and tick() - t0 < (timeout or 1.5) do
-                if not doorsAutoOn then break end
+            while tick() - t0 < (timeout or 2.5) do
+                if not doorsAutoOn then return false end
                 tWait(0.05)
+                local rp2 = h.RootPart
+                if rp2 then
+                    local pnow = rp2.Position
+                    if (pnow - pos).Magnitude < 1 then
+                        return true -- дошли
+                    end
+                    if (pnow - lastPos).Magnitude > 0.05 then
+                        lastPos = pnow
+                        lastMove = tick()
+                    elseif tick() - lastMove > 0.35 then
+                        pcall(function() h:Move(Vector3.zero) end)
+                        return false -- упёрлись
+                    end
+                end
             end
-            pcall(function() if conn then conn:Disconnect() end end)
-            return done.f and done.r or false
+            return true -- таймаут — считаем что близко
         end
         doorsAutoConn = tSpawn(function()
             local PFS = game:GetService("PathfindingService")
+            local cacheWps = nil   -- 5.55: кэш точек последнего маршрута
+            local cacheT = 0       -- когда последний раз искали путь
+            local cacheOk = false  -- прошлый поиск был успешен?
             while doorsAutoOn do
                 local ch = LP.Character
                 local hum = ch and ch:FindFirstChildOfClass("Humanoid")
@@ -5170,51 +5183,61 @@ local function setDoorsAutoWalk(on)
                                 tWait(0.4) -- у двери стоим, ждём открытия
                             end
                         else
-                            local okP, path = pcall(function()
-                                local p = PFS:CreatePath({ AgentRadius = 2.2, AgentHeight = 5, AgentCanJump = true })
-                                p:ComputeAsync(hrp.Position, target)
-                                return p
-                            end)
-                            alog("path", "путь: " .. tostring(okP and path and path.Status.Name or "ОШИБКА"))
-                            if okP and path and path.Status == Enum.PathStatus.Success then
-                                local wps = path:GetWaypoints()
-                                for i, wp in ipairs(wps) do
+                            -- 5.55: ComputeAsync дорогой — ищем путь только когда нет живого кэша,
+                            -- а после NoPath не чаще раза в 5 с (из-за спама было «по миллиметру»)
+                            local doCompute
+                            if cacheWps then
+                                doCompute = false -- маршрут ещё жив — идём по нему
+                            elseif tick() - cacheT >= (cacheOk and 0 or 5) then
+                                doCompute = true
+                            else
+                                doCompute = false -- недавно был NoPath — идём запасным обходом
+                            end
+                            if doCompute then
+                                cacheT = tick()
+                                local okP, path = pcall(function()
+                                    local p = PFS:CreatePath({ AgentRadius = 2.2, AgentHeight = 5, AgentCanJump = true, WaypointSpacing = 8 })
+                                    p:ComputeAsync(hrp.Position, target)
+                                    return p
+                                end)
+                                cacheOk = okP and path and path.Status == Enum.PathStatus.Success or false
+                                cacheWps = cacheOk and path:GetWaypoints() or nil
+                                alog("path", "путь: " .. tostring(okP and path and path.Status.Name or "ОШИБКА") .. (cacheOk and (" (" .. tostring(#cacheWps) .. " точек)") or " — иду запасным обходом"))
+                            end
+                            if cacheWps and #cacheWps > 0 then
+                                for i, wp in ipairs(cacheWps) do
                                     if not doorsAutoOn then break end
                                     if wp.Action == Enum.PathWaypointAction.Jump then
                                         pcall(function() hum.Jump = true end)
                                     end
-                                    alog("move", "иду: точка " .. tostring(i) .. "/" .. tostring(#wps))
-                                    if not moveToShort(hum, wp.Position, 4) then
+                                    alog("move", "иду: точка " .. tostring(i) .. "/" .. tostring(#cacheWps))
+                                    if not moveToShort(hum, wp.Position, 6) then
                                         alog("stuck", "не дошёл до точки — пересчитаю маршрут")
-                                        break -- застряли — пересчитаем маршрут
+                                        break
                                     end
                                 end
+                                cacheWps = nil -- маршрут пройден/прерван — в следующий раз пересчёт
                             else
                                 -- 5.54: маршрут не построился (NoPath) — запасной обход:
                                 -- короткий шаг к цели; упёрлись в стену — шаг вбок, прыжок, снова вперёд
                                 local fwd = Vector3.new(target.X - hrp.Position.X, 0, target.Z - hrp.Position.Z)
                                 if fwd.Magnitude > 0.5 then
                                     fwd = fwd.Unit
-                                    local p0 = hrp.Position
-                                    moveToShort(hum, hrp.Position + fwd * 3, 1.5)
-                                    local moved = (hrp.Position - p0).Magnitude
-                                    if moved < 0.8 then
+                                    if not moveToShort(hum, hrp.Position + fwd * 6, 2.5) then
                                         alog("bug", "упёрся — обхожу вбок")
                                         local side = doorsBugSide or 1
                                         local perp = Vector3.new(-fwd.Z, 0, fwd.X) * side
-                                        local p1 = hrp.Position
-                                        moveToShort(hum, hrp.Position + perp * 4, 1.5)
-                                        if (hrp.Position - p1).Magnitude < 0.8 then
+                                        if not moveToShort(hum, hrp.Position + perp * 5, 2) then
                                             doorsBugSide = -side -- с этой стороны глухо — пробуем другую
                                         end
-                                        if math.random() < 0.4 then
+                                        if math.random() < 0.3 then
                                             pcall(function() hum.Jump = true end)
                                         end
                                     end
                                 end
-                                tWait(0.1)
+                                tWait(0.02)
                             end
-                            tWait(0.15)
+                            tWait(0.05)
                         end
                     end
                 end
@@ -6697,7 +6720,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.54 BETA loaded.")
+    print("[HUB UI] ✅ 5.55 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
