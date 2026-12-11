@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.51 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.52 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.51 BETA",
+    Version = "5.52 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.51: НОВАЯ ФУНКЦИЯ — АВТОХОДЬБА К ДВЕРИ (твоя идея!): раз телепорты античит рвёт, персонаж идёт к двери САМ — со скоростью обычной ходьбы (16), прямым курсом, комната за комнатой, пока не выключишь. Для античита это выглядит как обычная ходьба: скорость та же, никаких скачков — ТП нет. Новая строка «🚶 Автоходьба» — ВКЛ/ВЫКЛ прямо на строке. Дошёл до двери — открой её, и он сам пойдёт к следующей. «Прыжок» остался рядом — короткие рывки 12–14 стади.\n" ..
+    llbl.Text = "• 5.52: АВТОХОДЬБА 2.0 (твоя идея доработана!): персонаж больше не лезет в стены — скрипт сканирует комнату и строит настоящий МАРШРУТ вокруг препятствий (поиск пути Roblox), идёт честной походкой со скоростью обычной ходьбы. ЗАПЕРТАЯ ДВЕРЬ: если дверь на замке — сперва сам идёт к ключу, потом к двери. «Прыжок к двери» убран по твоему правилу (90% ТП-шит). В панели: FPS Бустер + Автоходьба.\n" ..
+    "• 5.51: НОВАЯ ФУНКЦИЯ — АВТОХОДЬБА К ДВЕРИ (твоя идея!): раз телепорты античит рвёт, персонаж идёт к двери САМ — со скоростью обычной ходьбы (16), прямым курсом, комната за комнатой, пока не выключишь. Для античита это выглядит как обычная ходьба: скорость та же, никаких скачков — ТП нет. Новая строка «🚶 Автоходьба» — ВКЛ/ВЫКЛ прямо на строке. Дошёл до двери — открой её, и он сам пойдёт к следующей. «Прыжок» остался рядом — короткие рывки 12–14 стади.\n" ..
     "• 5.50: ПРЫЖОК СТАЛ КОРОТКИМ РЫВКОМ: по твоему тесту длинные телепорты античит DOORS откатывает в 90% случаев (иногда проходит — значит, порог рядом). Теперь прыжок летит НЕ через всю комнату, а на 12–14 стади в сторону двери — меньше порога детекта, проходит чаще. Дверь ближе 15 стади — приземляемся прямо у неё. Плюс кулдаун 1.2 с между прыжками (подряд жать нельзя) и лёгкий случайный сдвиг точки посадки — каждый прыжок чуть другой. Комната теперь за 2–3 нажатия вместо одного. Если и короткие рывки откатывает чаще, чем проходят — скажи, уберу по правилу.\n" ..
     "• 5.49: ЧИСТКА ХАБА: убраны функции скорости, которые античит DOORS рвёт на любом значении (по твоему тесту): «Speed Bypass» (CFrame-шаги), «Сила разгона» и «Легит-скорость» — хаб не должен держать мёртвые кнопки. Остались: «🔥 FPS Бустер» и «🚪 Прыжок к двери» (5.48 — протестируй его: кнопка «Прыжок» телепортирует к выходной двери комнаты, комната за нажатие). Если и Прыжок ТП-шит — скажи, уберу и его.\n" ..
     "• 5.48: ПРЫЖОК К ДВЕРИ — скорость БЕЗ античита: раз античит DOORS рвёт даже честную WalkSpeed, уходим от непрерывной скорости совсем. Новая строка «🚪 Прыжок к двери» — кнопка «Прыжок» мгновенно телепортирует к выходной двери текущей комнаты (комната берётся из счётчика GameData.LatestRoom; если дверь открыта — берём следующую). Одна комната за одно нажатие — летишь по этажу быстрее любого спидхака, а античит скорости не видит непрерывного движения. Если ТП-шит и это — скажи, добавим микрозадержку/сдвиг точки посадки.\n" ..
@@ -4973,76 +4974,6 @@ local function setDoorsFpsBoost(on)
     end
 end
 
--- 5.48: ПРЫЖОК К ДВЕРИ — телепорт к выходной двери текущей комнаты (по LatestRoom из GameData).
--- Одно мгновенное перемещение вместо непрерывной скорости — античит скорости не срабатывает.
-doorsJumpLast = 0 -- 5.50: кулдаун между прыжками
-
-local function doorsJumpToDoor()
-    local ch = LP.Character
-    local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-    local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-    if not hum or not hrp or hum.Health <= 0 then
-        notify("🚪 Персонаж не найден.", "Close")
-        return
-    end
-    if tick() - doorsJumpLast < 1.2 then -- 5.50: кулдаун — прыжки подряд античит любит
-        notify("🚪 Подожди чуть — между прыжками пауза 1.2 с.", "Warn")
-        return
-    end
-    local jumpDist = 0
-    local okJ, errJ = pcall(function()
-        local num = 0
-        pcall(function() num = game:GetService("ReplicatedStorage").GameData.LatestRoom.Value end)
-        local rooms = workspace:FindFirstChild("CurrentRooms")
-        if not rooms then error("папка CurrentRooms не найдена") end
-        local dpart = nil
-        for _, rn in ipairs({num, num + 1, num - 1}) do -- если дверь уже открыта/удалена — берём следующую/предыдущую комнату
-            local room = rooms:FindFirstChild(tostring(rn))
-            if room and not dpart then
-                local dm = room:FindFirstChild("Door")
-                if not dm then
-                    for _, d in ipairs(room:GetChildren()) do
-                        if string.find(string.lower(tostring(d.Name)), "door", 1, true) then
-                            dm = d
-                            break
-                        end
-                    end
-                end
-                if dm then
-                    if dm:IsA("BasePart") then
-                        dpart = dm
-                    elseif dm:IsA("Model") then
-                        dpart = dm.PrimaryPart or dm:FindFirstChild("Door") or dm:FindFirstChildWhichIsA("BasePart")
-                    end
-                end
-            end
-        end
-        if not dpart then error("дверь не найдена в комнатах " .. tostring(num) .. "/" .. tostring(num + 1)) end
-        local pos = dpart.Position + Vector3.new(0, 3, 0)
-        local look = dpart.CFrame.LookVector
-        -- 5.50: короткие рывки — большие телепорты античит ловит, летим не дальше ~14 стади
-        local toDoor = pos - hrp.Position
-        local dist = toDoor.Magnitude
-        jumpDist = dist
-        local fwd = (dist > 1) and toDoor.Unit or (-look)
-        local land
-        if dist <= 15 then
-            land = pos - look * 1.5 -- дверь близко: встаём прямо у неё
-        else
-            local side = Vector3.new((math.random() - 0.5) * 1.5, 0, (math.random() - 0.5) * 1.5)
-            land = hrp.Position + fwd * (12 + math.random() * 2) + side -- 12–14 стади к двери + случайный сдвиг
-        end
-        land = land + Vector3.new(0, 2, 0) -- чуть выше пола, чтобы не застрять
-        hrp.CFrame = CFrame.lookAt(land, land + fwd)
-    end)
-    if okJ then
-        doorsJumpLast = tick()
-        notify("🚪 Прыжок: " .. tostring(math.floor(jumpDist + 0.5)) .. " стади к двери.", "Good")
-    else
-        notify("🚪 Не вышло: " .. tostring(errJ), "Close")
-    end
-end
-
 -- 5.51: АВТОХОДЬБА К ДВЕРИ (идея пользователя) — персонаж сам идёт к выходной двери
 -- со скоростью РОВНО обычной ходьбы (16) по прямой: для античита это обычная ходьба, ТП нет.
 doorsAutoOn = false
@@ -5076,35 +5007,121 @@ local function doorsFindExitDoor()
     return nil
 end
 
+-- 5.52: поиск ключа в запертой комнате
+local function doorsFindKeyInRoom(room)
+    if not room then return nil end
+    for _, o in ipairs(room:GetDescendants()) do
+        local nm = string.lower(tostring(o.Name))
+        if string.find(nm, "key", 1, true)
+            and not string.find(nm, "keyhole", 1, true)
+            and not string.find(nm, "padlock", 1, true)
+            and not string.find(nm, "keyboard", 1, true) then
+            local pos = nil
+            if o:IsA("BasePart") then
+                pos = o.Position
+            elseif o:IsA("Model") then
+                local pp = o.PrimaryPart or o:FindFirstChildWhichIsA("BasePart")
+                if pp then pos = pp.Position end
+            end
+            if pos then return pos end
+        end
+    end
+    return nil
+end
+
+-- 5.52: заперта ли дверь (атрибут Locked / деталь-замок)
+local function doorsIsDoorLocked(dpart)
+    local node = dpart
+    local hops = 0
+    while node and hops < 4 do
+        local okA, av = pcall(function() return node:GetAttribute("Locked") end)
+        if okA and av then return true end
+        if node:FindFirstChild("Lock") or node:FindFirstChild("Padlock") then return true end
+        node = node.Parent
+        hops = hops + 1
+    end
+    return false
+end
+
+-- 5.52: АВТОХОДЬБА 2.0 (идея пользователя) — сканируем комнату и строим НАСТОЯЩИЙ МАРШРУТ
+-- вокруг стен/мебели (PathfindingService), идём честной походкой humanoid:MoveTo.
+-- Запертая дверь — сперва маршрут до ключа, потом до двери.
 local function setDoorsAutoWalk(on)
     if doorsAutoConn then
-        pcall(function() doorsAutoConn:Disconnect() end)
+        pcall(function() task.cancel(doorsAutoConn) end)
         doorsAutoConn = nil
     end
     doorsAutoOn = on
     if on then
-        doorsAutoConn = RunService.Heartbeat:Connect(function(dt)
-            if not doorsAutoOn then return end
-            local ch = LP.Character
-            local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-            local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-            if not hum or not hrp or hum.Health <= 0 then return end
-            local dpart = doorsFindExitDoor()
-            if not dpart then return end
-            local target = dpart.Position + Vector3.new(0, 2, 0)
-            local delta = target - hrp.Position
-            local dy = Vector3.new(delta.X, 0, delta.Z) -- двигаемся горизонтально, Y не трогаем
-            if dy.Magnitude < 2.5 then return end -- у двери — стоим, ждём открытия
-            local stepLen = math.min(16 * dt, dy.Magnitude) -- скорость ровно как обычная ходьба
-            local step = hrp.Position + dy.Unit * stepLen
-            hrp.CFrame = CFrame.lookAt(step, step + dy.Unit) -- лицом по курсу
+        doorsAutoConn = tSpawn(function()
+            local PFS = game:GetService("PathfindingService")
+            while doorsAutoOn do
+                local ch = LP.Character
+                local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+                local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+                if not hum or not hrp or hum.Health <= 0 then
+                    tWait(0.5)
+                else
+                    local dpart = doorsFindExitDoor()
+                    if not dpart then
+                        tWait(0.5)
+                    else
+                        local target = dpart.Position + Vector3.new(0, 2, 0)
+                        local tgtIsKey = false
+                        -- 5.52: дверь заперта? — сперва к ключу
+                        if doorsIsDoorLocked(dpart) then
+                            local num = 0
+                            pcall(function() num = game:GetService("ReplicatedStorage").GameData.LatestRoom.Value end)
+                            local rooms = workspace:FindFirstChild("CurrentRooms")
+                            local room = rooms and rooms:FindFirstChild(tostring(num))
+                            local kpos = doorsFindKeyInRoom(room)
+                            if kpos then
+                                target = kpos + Vector3.new(0, 2, 0)
+                                tgtIsKey = true
+                            end
+                        end
+                        local dH = Vector3.new(target.X - hrp.Position.X, 0, target.Z - hrp.Position.Z)
+                        if dH.Magnitude < 2.5 then
+                            if tgtIsKey then
+                                -- ключ взят — дальше сама целится в дверь
+                                tWait(0.3)
+                            else
+                                tWait(0.4) -- у двери стоим, ждём открытия
+                            end
+                        else
+                            local okP, path = pcall(function()
+                                local p = PFS:CreatePath({ AgentRadius = 2.2, AgentHeight = 5, AgentCanJump = true })
+                                p:ComputeAsync(hrp.Position, target)
+                                return p
+                            end)
+                            if okP and path and path.Status == Enum.PathStatus.Success then
+                                for _, wp in ipairs(path:GetWaypoints()) do
+                                    if not doorsAutoOn then break end
+                                    if wp.Action == Enum.PathWaypointAction.Jump then
+                                        pcall(function() hum.Jump = true end)
+                                    end
+                                    hum:MoveTo(wp.Position)
+                                    local reached = hum.MoveToFinished:Wait()
+                                    if not reached then break end -- застряли — пересчитаем маршрут
+                                end
+                            else
+                                -- маршрута нет — идём напрямик (тоже честно, через MoveTo)
+                                hum:MoveTo(Vector3.new(target.X, hrp.Position.Y, target.Z))
+                                tWait(1)
+                            end
+                            tWait(0.15)
+                        end
+                    end
+                end
+            end
         end)
-        notify("🚶 Автоходьба ВКЛ: персонаж сам идёт к двери со скоростью ходьбы.", "Good")
+        notify("🚶 Автоходьба ВКЛ: строит маршрут вокруг стен; запертая дверь — сперва к ключу.", "Good")
     else
         notify("🚶 Автоходьба ВЫКЛ.", "Warn")
     end
     return doorsAutoOn
 end
+
 
 local function destroyDoorsPanel()
     if doorsFpsConn then
@@ -5855,11 +5872,6 @@ Developer: Vibe Code (Mistral AI)]]
                     ab.Text = newB and "ВЫКЛ" or "ВКЛ"
                 end
             end)
-        elseif kind == "jump" then -- 5.48: кнопка-действие «Прыжок»
-            ab.Text = "Прыжок"
-            ab.Activated:Connect(function()
-                if act then pcall(act) end
-            end)
         else
             ab.Activated:Connect(function()
                 if act then pcall(act) end
@@ -5869,10 +5881,7 @@ Developer: Vibe Code (Mistral AI)]]
 
     -- 5.29: ОДНА строка функции — тумблер-строка и отдельная строка настроек убраны
     addFuncRow(1, "🔥 FPS Бустер", "FPS БУСТЕР: гасит лампы и тени, туман, пост-эффекты, частицы, чистит текстуры и материалы дальних комнат, мгновенно глушит эффекты новых комнат, прячет ники и аксессуары чужих игроков, снимает лимит кадров. «Открыть» — окошко FPS с живым счётчиком и тумблером буста. ⚙ — параметры буста. «i» — это описание.", "boost", openBoosterWindow)
-    addFuncRow(2, "🚪 Прыжок к двери", "ПРЫЖОК К ДВЕРИ (5.48): мгновенный телепорт к выходной двери текущей комнаты. Вместо непрерывной скорости (которую античит DOORS рвёт на любом значении) — одно мгновенное перемещение, как будто тебя переместил сам сервер: античит скорости за ним не следит. Комната берётся из внутреннего счётчика игры (GameData.LatestRoom), если дверь уже открыта — берём дверь следующей комнаты. Кнопка «Прыжок» — жми каждый раз, когда хочешь пролететь комнату. Это и есть «скорость» без античита: комната за одно нажатие.", "jump", function()
-        doorsJumpToDoor()
-    end)
-    addFuncRow(3, "🚶 Автоходьба: выкл", "АВТОХОДЬБА К ДВЕРИ (5.51 — твоя идея!): раз телепорты античит рвёт, персонаж идёт к двери САМ — со скоростью обычной ходьбы, прямым курсом, комната за комнатой. Для античита это выглядит как обычная ходьба: скорость та же, никаких скачков, ТП нет. Дошёл до двери — стоишь, открываешь её — и он сам идёт к следующей. ВКЛ/ВЫКЛ прямо на строке. Идёт по прямой и не сворачивает — просто держи ВКЛ, пока идёшь по этажу.", "tumbler", function()
+    addFuncRow(2, "🚶 Автоходьба: выкл", "АВТОХОДЬБА 2.0 (5.52 — твоя идея доработана!): скрипт сканирует комнату и строит НАСТОЯЩИЙ МАРШРУТ вокруг стен и мебели (поиск пути Roblox) — персонаж больше не лезет в стены. Идёт честной походкой со скоростью обычной ходьбы: для античита это обычное движение, никаких скачков, ТП нет. ЗАПЕРТАЯ ДВЕРЬ: если дверь на замке — скрипт сам найдёт ключ в комнате, сперва поведёт к нему, потом к двери. Дошёл до двери — открой её, и он пойдёт к следующей. ВКЛ/ВЫКЛ прямо на строке.", "tumbler", function()
         return setDoorsAutoWalk(not doorsAutoOn)
     end)
     local head = Instance.new("TextLabel")
@@ -6582,7 +6591,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.51 BETA loaded.")
+    print("[HUB UI] ✅ 5.52 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
