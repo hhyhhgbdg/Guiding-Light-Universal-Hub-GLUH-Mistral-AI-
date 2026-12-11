@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.55 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.56 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.55 BETA",
+    Version = "5.56 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.55: СКОРОСТЬ АВТОХОДЬБЫ (твой фидбек «по миллиметрочку»!): причина — перед каждым шажком скрипт заново запускал тяжёлый поиск пути. Теперь путь ищется редко (кэш, после неудачи раз в 5 с), шаги длиннее (6 стади вместо 3), застревание ловится за 0.35 с, паузы почти убраны — идёт нормальной походкой.\n" ..
+    llbl.Text = "• 5.56: ВОЗВРАТ К РАБОЧЕЙ АВТОХОДЬБЕ (по твоей просьбе!): вернули движение из 5.51 — персонаж идёт прямо к цели плавными шагами со скоростью ходьбы (16), без поиска пути и запасных режимов (они тормозили и путали). Оставили полезное: запертая дверь — сперва к ключу, у ключа сам пробует схватить. Упёрся в стену/угол — выключи, обойди, включи снова.\n" ..
+    "• 5.55: СКОРОСТЬ АВТОХОДЬБЫ (твой фидбек «по миллиметрочку»!): причина — перед каждым шажком скрипт заново запускал тяжёлый поиск пути. Теперь путь ищется редко (кэш, после неудачи раз в 5 с), шаги длиннее (6 стади вместо 3), застревание ловится за 0.35 с, паузы почти убраны — идёт нормальной походкой.\n" ..
     "• 5.54: УМНЫЙ ОБХОД (по твоим логам F9!): видно было — поиск пути пишет «NoPath» (маршрут сквозь геометрию DOORS не строится), и персонаж упирался в стену. Теперь, если маршрут не построился, включается запасной режим: короткие шаги к цели, а упёршись — шаг вбок, прыжок, снова вперёд, пока не обойдёт. Бонус: если рядом ключ — хаб сам пробует его схватить. Логи те же: [GLUH-АВТО].\n" ..
     "• 5.53: ФИКС АВТОХОДЬБЫ (стояла на месте!): причина найдена — штатное управление Roblox каждый кадр перекрывало команду идти (конфликт двух систем). Теперь на время автоходьбы хаб бережно усыпляет штатный контроллер и ведёт персонажа сам: маршрут вокруг стен, запертая дверь — сперва к ключу (всё из 5.52). Выключишь — управление вернётся. Диагностика в дев-консоли (F9): тег [GLUH-АВТО].\n" ..
     "• 5.52: АВТОХОДЬБА 2.0 (твоя идея доработана!): персонаж больше не лезет в стены — скрипт сканирует комнату и строит настоящий МАРШРУТ вокруг препятствий (поиск пути Roblox), идёт честной походкой со скоростью обычной ходьбы. ЗАПЕРТАЯ ДВЕРЬ: если дверь на замке — сперва сам идёт к ключу, потом к двери. «Прыжок к двери» убран по твоему правилу (90% ТП-шит). В панели: FPS Бустер + Автоходьба.\n" ..
@@ -5046,206 +5047,79 @@ local function doorsIsDoorLocked(dpart)
     return false
 end
 
--- 5.53: ШТАТНОЕ УПРАВЛЕНИЕ ПЕРЕКРЫВАЕТ MoveTo! PlayerModule каждый кадр зовёт
--- Humanoid:Move и сбрасывает нашу команду — поэтому 5.52 стояла на месте.
--- На время автоходьбы усыпляем штатный контроллер, при ВЫКЛ возвращаем.
-local doorsCtrl = nil
-local function doorsSetControls(enable)
-    pcall(function()
-        local ps = LP:FindFirstChildOfClass("PlayerScripts")
-        local pm = ps and ps:FindFirstChild("PlayerModule")
-        if pm then
-            local okC, ctrl = pcall(function() return require(pm):GetControls() end)
-            if okC and ctrl then
-                doorsCtrl = ctrl
-                if enable then ctrl:Enable() else ctrl:Disable() end
-            end
-        end
-    end)
-end
-
--- 5.52: АВТОХОДЬБА 2.0 (идея пользователя) — сканируем комнату и строим НАСТОЯЩИЙ МАРШРУТ
--- вокруг стен/мебели (PathfindingService), идём честной походкой humanoid:MoveTo.
--- Запертая дверь — сперва маршрут до ключа, потом до двери.
+-- 5.56: АВТОХОДЬБА — ВОЗВРАТ к рабочему движению 5.51: плавные шаги прямо по курсу
+-- со скоростью РОВНО обычной ходьбы (16), по прямой, горизонтально. Без поиска пути.
+-- Полезное из 5.52+ оставлено: запертая дверь — сперва к ключу; у ключа сам пробует схватить.
 local function setDoorsAutoWalk(on)
     if doorsAutoConn then
-        pcall(function() task.cancel(doorsAutoConn) end)
+        pcall(function() doorsAutoConn:Disconnect() end)
         doorsAutoConn = nil
     end
     doorsAutoOn = on
     if on then
-        doorsSetControls(false) -- 5.53: штатное управление спит, иначе перекрывает MoveTo
-        local lastLog = {}
-        local function alog(k, msg)
-            if tick() - (lastLog[k] or 0) > 2 then
-                lastLog[k] = tick()
-                print("[GLUH-АВТО] " .. msg)
-            end
-        end
-        alog("on", "автоходьба запущена, управление переключено на хаб")
-        doorsBugSide = 1
-        -- 5.55: шаг с ранним детектом застревания — стоим на месте 0.35 с -> сразу «упёрлись»
-        local function moveToShort(h, pos, timeout)
-            local rp = h.RootPart
-            if not rp then return false end
-            local lastPos = rp.Position
-            local lastMove = tick()
-            pcall(function() h:MoveTo(pos) end)
-            local t0 = tick()
-            while tick() - t0 < (timeout or 2.5) do
-                if not doorsAutoOn then return false end
-                tWait(0.05)
-                local rp2 = h.RootPart
-                if rp2 then
-                    local pnow = rp2.Position
-                    if (pnow - pos).Magnitude < 1 then
-                        return true -- дошли
-                    end
-                    if (pnow - lastPos).Magnitude > 0.05 then
-                        lastPos = pnow
-                        lastMove = tick()
-                    elseif tick() - lastMove > 0.35 then
-                        pcall(function() h:Move(Vector3.zero) end)
-                        return false -- упёрлись
-                    end
+        local promptT = 0
+        doorsAutoConn = RunService.Heartbeat:Connect(function(dt)
+            if not doorsAutoOn then return end
+            local ch = LP.Character
+            local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+            local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+            if not hum or not hrp or hum.Health <= 0 then return end
+            local dpart = doorsFindExitDoor()
+            if not dpart then return end
+            local target = dpart.Position + Vector3.new(0, 2, 0)
+            local tgtIsKey = false
+            -- запертая дверь — сперва к ключу
+            if doorsIsDoorLocked(dpart) then
+                local num = 0
+                pcall(function() num = game:GetService("ReplicatedStorage").GameData.LatestRoom.Value end)
+                local rooms = workspace:FindFirstChild("CurrentRooms")
+                local room = rooms and rooms:FindFirstChild(tostring(num))
+                local kpos = doorsFindKeyInRoom(room)
+                if kpos then
+                    target = kpos + Vector3.new(0, 2, 0)
+                    tgtIsKey = true
                 end
             end
-            return true -- таймаут — считаем что близко
-        end
-        doorsAutoConn = tSpawn(function()
-            local PFS = game:GetService("PathfindingService")
-            local cacheWps = nil   -- 5.55: кэш точек последнего маршрута
-            local cacheT = 0       -- когда последний раз искали путь
-            local cacheOk = false  -- прошлый поиск был успешен?
-            while doorsAutoOn do
-                local ch = LP.Character
-                local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-                local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-                if not hum or not hrp or hum.Health <= 0 then
-                    alog("char", "персонаж не найден/мёртв — жду")
-                    tWait(0.5)
-                else
-                    local dpart = doorsFindExitDoor()
-                    if not dpart then
-                        alog("door", "дверь не найдена — жду")
-                        tWait(0.5)
-                    else
-                        local target = dpart.Position + Vector3.new(0, 2, 0)
-                        local tgtIsKey = false
-                        -- 5.52: дверь заперта? — сперва к ключу
-                        if doorsIsDoorLocked(dpart) then
-                            local num = 0
-                            pcall(function() num = game:GetService("ReplicatedStorage").GameData.LatestRoom.Value end)
-                            local rooms = workspace:FindFirstChild("CurrentRooms")
-                            local room = rooms and rooms:FindFirstChild(tostring(num))
-                            local kpos = doorsFindKeyInRoom(room)
-                            if kpos then
-                                target = kpos + Vector3.new(0, 2, 0)
-                                tgtIsKey = true
-                            end
-                        end
-                        local dH = Vector3.new(target.X - hrp.Position.X, 0, target.Z - hrp.Position.Z)
-                        alog("goal", "цель: " .. (tgtIsKey and "КЛЮЧ" or "дверь") .. ", дистанция " .. tostring(math.floor(dH.Magnitude + 0.5)) .. " стади")
-                        -- 5.54: близко к ключу — сам пробую схватить (промпт)
-                        if tgtIsKey and dH.Magnitude < 8 and type(fireproximityprompt) == "function" then
-                            pcall(function()
-                                local numP = 0
-                                pcall(function() numP = game:GetService("ReplicatedStorage").GameData.LatestRoom.Value end)
-                                local rooms2 = workspace:FindFirstChild("CurrentRooms")
-                                local room2 = rooms2 and rooms2:FindFirstChild(tostring(numP))
-                                if room2 then
-                                    for _, pr in ipairs(room2:GetDescendants()) do
-                                        if pr:IsA("ProximityPrompt") then
-                                            local pp = pr.Parent
-                                            local ppos = nil
-                                            if pp then
-                                                if pp:IsA("BasePart") then ppos = pp.Position
-                                                elseif pp:IsA("Attachment") then ppos = pp.WorldPosition
-                                                elseif pp:IsA("Model") then
-                                                    local pb = pp.PrimaryPart or pp:FindFirstChildWhichIsA("BasePart")
-                                                    if pb then ppos = pb.Position end
-                                                end
-                                            end
-                                            if ppos and (ppos - hrp.Position).Magnitude < 8 then
-                                                alog("prompt", "пробую взять: " .. tostring(pr.Name))
-                                                fireproximityprompt(pr)
-                                            end
+            local delta = target - hrp.Position
+            local dy = Vector3.new(delta.X, 0, delta.Z) -- горизонтально, Y не трогаем
+            if dy.Magnitude < 2.5 then
+                -- у цели стоим; у ключа — раз в полсекунды пробуем схватить промптом
+                if tgtIsKey and type(fireproximityprompt) == "function" and tick() - promptT > 0.5 then
+                    promptT = tick()
+                    pcall(function()
+                        local numP = 0
+                        pcall(function() numP = game:GetService("ReplicatedStorage").GameData.LatestRoom.Value end)
+                        local rooms2 = workspace:FindFirstChild("CurrentRooms")
+                        local room2 = rooms2 and rooms2:FindFirstChild(tostring(numP))
+                        if room2 then
+                            for _, pr in ipairs(room2:GetDescendants()) do
+                                if pr:IsA("ProximityPrompt") then
+                                    local pp = pr.Parent
+                                    local ppos = nil
+                                    if pp then
+                                        if pp:IsA("BasePart") then ppos = pp.Position
+                                        elseif pp:IsA("Attachment") then ppos = pp.WorldPosition
+                                        elseif pp:IsA("Model") then
+                                            local pb = pp.PrimaryPart or pp:FindFirstChildWhichIsA("BasePart")
+                                            if pb then ppos = pb.Position end
                                         end
                                     end
+                                    if ppos and (ppos - hrp.Position).Magnitude < 8 then
+                                        fireproximityprompt(pr)
+                                    end
                                 end
-                            end)
+                            end
                         end
-                        if dH.Magnitude < 2.5 then
-                            if tgtIsKey then
-                                -- ключ взят — дальше сама целится в дверь
-                                tWait(0.3)
-                            else
-                                tWait(0.4) -- у двери стоим, ждём открытия
-                            end
-                        else
-                            -- 5.55: ComputeAsync дорогой — ищем путь только когда нет живого кэша,
-                            -- а после NoPath не чаще раза в 5 с (из-за спама было «по миллиметру»)
-                            local doCompute
-                            if cacheWps then
-                                doCompute = false -- маршрут ещё жив — идём по нему
-                            elseif tick() - cacheT >= (cacheOk and 0 or 5) then
-                                doCompute = true
-                            else
-                                doCompute = false -- недавно был NoPath — идём запасным обходом
-                            end
-                            if doCompute then
-                                cacheT = tick()
-                                local okP, path = pcall(function()
-                                    local p = PFS:CreatePath({ AgentRadius = 2.2, AgentHeight = 5, AgentCanJump = true, WaypointSpacing = 8 })
-                                    p:ComputeAsync(hrp.Position, target)
-                                    return p
-                                end)
-                                cacheOk = okP and path and path.Status == Enum.PathStatus.Success or false
-                                cacheWps = cacheOk and path:GetWaypoints() or nil
-                                alog("path", "путь: " .. tostring(okP and path and path.Status.Name or "ОШИБКА") .. (cacheOk and (" (" .. tostring(#cacheWps) .. " точек)") or " — иду запасным обходом"))
-                            end
-                            if cacheWps and #cacheWps > 0 then
-                                for i, wp in ipairs(cacheWps) do
-                                    if not doorsAutoOn then break end
-                                    if wp.Action == Enum.PathWaypointAction.Jump then
-                                        pcall(function() hum.Jump = true end)
-                                    end
-                                    alog("move", "иду: точка " .. tostring(i) .. "/" .. tostring(#cacheWps))
-                                    if not moveToShort(hum, wp.Position, 6) then
-                                        alog("stuck", "не дошёл до точки — пересчитаю маршрут")
-                                        break
-                                    end
-                                end
-                                cacheWps = nil -- маршрут пройден/прерван — в следующий раз пересчёт
-                            else
-                                -- 5.54: маршрут не построился (NoPath) — запасной обход:
-                                -- короткий шаг к цели; упёрлись в стену — шаг вбок, прыжок, снова вперёд
-                                local fwd = Vector3.new(target.X - hrp.Position.X, 0, target.Z - hrp.Position.Z)
-                                if fwd.Magnitude > 0.5 then
-                                    fwd = fwd.Unit
-                                    if not moveToShort(hum, hrp.Position + fwd * 6, 2.5) then
-                                        alog("bug", "упёрся — обхожу вбок")
-                                        local side = doorsBugSide or 1
-                                        local perp = Vector3.new(-fwd.Z, 0, fwd.X) * side
-                                        if not moveToShort(hum, hrp.Position + perp * 5, 2) then
-                                            doorsBugSide = -side -- с этой стороны глухо — пробуем другую
-                                        end
-                                        if math.random() < 0.3 then
-                                            pcall(function() hum.Jump = true end)
-                                        end
-                                    end
-                                end
-                                tWait(0.02)
-                            end
-                            tWait(0.05)
-                        end
-                    end
+                    end)
                 end
+                return -- у двери/ключа стоим
             end
+            local stepLen = math.min(16 * dt, dy.Magnitude) -- ровно скорость обычной ходьбы
+            local step = hrp.Position + dy.Unit * stepLen
+            hrp.CFrame = CFrame.lookAt(step, step + dy.Unit) -- лицом по курсу
         end)
-        notify("🚶 Автоходьба ВКЛ: строит маршрут вокруг стен; запертая дверь — сперва к ключу.", "Good")
+        notify("🚶 Автоходьба ВКЛ: идёт прямо к двери; запертая — сперва к ключу.", "Good")
     else
-        doorsSetControls(true) -- 5.53: вернуть штатное управление
         notify("🚶 Автоходьба ВЫКЛ.", "Warn")
     end
     return doorsAutoOn
@@ -6010,7 +5884,7 @@ Developer: Vibe Code (Mistral AI)]]
 
     -- 5.29: ОДНА строка функции — тумблер-строка и отдельная строка настроек убраны
     addFuncRow(1, "🔥 FPS Бустер", "FPS БУСТЕР: гасит лампы и тени, туман, пост-эффекты, частицы, чистит текстуры и материалы дальних комнат, мгновенно глушит эффекты новых комнат, прячет ники и аксессуары чужих игроков, снимает лимит кадров. «Открыть» — окошко FPS с живым счётчиком и тумблером буста. ⚙ — параметры буста. «i» — это описание.", "boost", openBoosterWindow)
-    addFuncRow(2, "🚶 Автоходьба: выкл", "АВТОХОДЬБА 2.0 (5.52 — твоя идея доработана!): скрипт сканирует комнату и строит МАРШРУТ вокруг стен и мебели; если маршрут не строится — запасной обход: шаг вбок, прыжок, снова вперёд. Идёт честной походкой со скоростью обычной ходьбы: для античита это обычное движение, никаких скачков, ТП нет. ЗАПЕРТАЯ ДВЕРЬ: если дверь на замке — скрипт сам найдёт ключ в комнате, сперва поведёт к нему, потом к двери. Дошёл до двери — открой её, и он пойдёт к следующей. На время автоходьбы твой джойстик спит (персонажем рулит хаб) — выключи, чтобы вернуть управление.", "tumbler", function()
+    addFuncRow(2, "🚶 Автоходьба: выкл", "АВТОХОДЬБА 2.0 (5.52 — твоя идея доработана!): скрипт сканирует комнату идёт ПРЯМО по курсу к цели со скоростью обычной ходьбы (16) — для античита это обычное движение, никаких скачков. Идёт честной походкой со скоростью обычной ходьбы: для античита это обычное движение, никаких скачков, ТП нет. ЗАПЕРТАЯ ДВЕРЬ: если дверь на замке — скрипт сам найдёт ключ в комнате, сперва поведёт к нему, потом к двери. Дошёл до двери — открой её, и он пойдёт к следующей. Если упёрся в стену/угол — выключи, обойди вручную, включи снова: он продолжит с нового места.", "tumbler", function()
         return setDoorsAutoWalk(not doorsAutoOn)
     end)
     local head = Instance.new("TextLabel")
@@ -6720,7 +6594,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.55 BETA loaded.")
+    print("[HUB UI] ✅ 5.56 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
