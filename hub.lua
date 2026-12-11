@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.53 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.54 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.53 BETA",
+    Version = "5.54 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.53: ФИКС АВТОХОДЬБЫ (стояла на месте!): причина найдена — штатное управление Roblox каждый кадр перекрывало команду идти (конфликт двух систем). Теперь на время автоходьбы хаб бережно усыпляет штатный контроллер и ведёт персонажа сам: маршрут вокруг стен, запертая дверь — сперва к ключу (всё из 5.52). Выключишь — управление вернётся. Диагностика в дев-консоли (F9): тег [GLUH-АВТО].\n" ..
+    llbl.Text = "• 5.54: УМНЫЙ ОБХОД (по твоим логам F9!): видно было — поиск пути пишет «NoPath» (маршрут сквозь геометрию DOORS не строится), и персонаж упирался в стену. Теперь, если маршрут не построился, включается запасной режим: короткие шаги к цели, а упёршись — шаг вбок, прыжок, снова вперёд, пока не обойдёт. Бонус: если рядом ключ — хаб сам пробует его схватить. Логи те же: [GLUH-АВТО].\n" ..
+    "• 5.53: ФИКС АВТОХОДЬБЫ (стояла на месте!): причина найдена — штатное управление Roblox каждый кадр перекрывало команду идти (конфликт двух систем). Теперь на время автоходьбы хаб бережно усыпляет штатный контроллер и ведёт персонажа сам: маршрут вокруг стен, запертая дверь — сперва к ключу (всё из 5.52). Выключишь — управление вернётся. Диагностика в дев-консоли (F9): тег [GLUH-АВТО].\n" ..
     "• 5.52: АВТОХОДЬБА 2.0 (твоя идея доработана!): персонаж больше не лезет в стены — скрипт сканирует комнату и строит настоящий МАРШРУТ вокруг препятствий (поиск пути Roblox), идёт честной походкой со скоростью обычной ходьбы. ЗАПЕРТАЯ ДВЕРЬ: если дверь на замке — сперва сам идёт к ключу, потом к двери. «Прыжок к двери» убран по твоему правилу (90% ТП-шит). В панели: FPS Бустер + Автоходьба.\n" ..
     "• 5.51: НОВАЯ ФУНКЦИЯ — АВТОХОДЬБА К ДВЕРИ (твоя идея!): раз телепорты античит рвёт, персонаж идёт к двери САМ — со скоростью обычной ходьбы (16), прямым курсом, комната за комнатой, пока не выключишь. Для античита это выглядит как обычная ходьба: скорость та же, никаких скачков — ТП нет. Новая строка «🚶 Автоходьба» — ВКЛ/ВЫКЛ прямо на строке. Дошёл до двери — открой её, и он сам пойдёт к следующей. «Прыжок» остался рядом — короткие рывки 12–14 стади.\n" ..
     "• 5.50: ПРЫЖОК СТАЛ КОРОТКИМ РЫВКОМ: по твоему тесту длинные телепорты античит DOORS откатывает в 90% случаев (иногда проходит — значит, порог рядом). Теперь прыжок летит НЕ через всю комнату, а на 12–14 стади в сторону двери — меньше порога детекта, проходит чаще. Дверь ближе 15 стади — приземляемся прямо у неё. Плюс кулдаун 1.2 с между прыжками (подряд жать нельзя) и лёгкий случайный сдвиг точки посадки — каждый прыжок чуть другой. Комната теперь за 2–3 нажатия вместо одного. Если и короткие рывки откатывает чаще, чем проходят — скажи, уберу по правилу.\n" ..
@@ -5081,6 +5082,26 @@ local function setDoorsAutoWalk(on)
             end
         end
         alog("on", "автоходьба запущена, управление переключено на хаб")
+        doorsBugSide = 1
+        -- 5.54: короткий шаг с таймаутом (не ждём 8 секунд, если упёрлись)
+        local function moveToShort(h, pos, timeout)
+            local done = { f = false, r = false }
+            local conn = nil
+            pcall(function()
+                conn = h.MoveToFinished:Connect(function(reached)
+                    done.f = true
+                    done.r = reached
+                end)
+            end)
+            h:MoveTo(pos)
+            local t0 = tick()
+            while not done.f and tick() - t0 < (timeout or 1.5) do
+                if not doorsAutoOn then break end
+                tWait(0.05)
+            end
+            pcall(function() if conn then conn:Disconnect() end end)
+            return done.f and done.r or false
+        end
         doorsAutoConn = tSpawn(function()
             local PFS = game:GetService("PathfindingService")
             while doorsAutoOn do
@@ -5112,6 +5133,35 @@ local function setDoorsAutoWalk(on)
                         end
                         local dH = Vector3.new(target.X - hrp.Position.X, 0, target.Z - hrp.Position.Z)
                         alog("goal", "цель: " .. (tgtIsKey and "КЛЮЧ" or "дверь") .. ", дистанция " .. tostring(math.floor(dH.Magnitude + 0.5)) .. " стади")
+                        -- 5.54: близко к ключу — сам пробую схватить (промпт)
+                        if tgtIsKey and dH.Magnitude < 8 and type(fireproximityprompt) == "function" then
+                            pcall(function()
+                                local numP = 0
+                                pcall(function() numP = game:GetService("ReplicatedStorage").GameData.LatestRoom.Value end)
+                                local rooms2 = workspace:FindFirstChild("CurrentRooms")
+                                local room2 = rooms2 and rooms2:FindFirstChild(tostring(numP))
+                                if room2 then
+                                    for _, pr in ipairs(room2:GetDescendants()) do
+                                        if pr:IsA("ProximityPrompt") then
+                                            local pp = pr.Parent
+                                            local ppos = nil
+                                            if pp then
+                                                if pp:IsA("BasePart") then ppos = pp.Position
+                                                elseif pp:IsA("Attachment") then ppos = pp.WorldPosition
+                                                elseif pp:IsA("Model") then
+                                                    local pb = pp.PrimaryPart or pp:FindFirstChildWhichIsA("BasePart")
+                                                    if pb then ppos = pb.Position end
+                                                end
+                                            end
+                                            if ppos and (ppos - hrp.Position).Magnitude < 8 then
+                                                alog("prompt", "пробую взять: " .. tostring(pr.Name))
+                                                fireproximityprompt(pr)
+                                            end
+                                        end
+                                    end
+                                end
+                            end)
+                        end
                         if dH.Magnitude < 2.5 then
                             if tgtIsKey then
                                 -- ключ взят — дальше сама целится в дверь
@@ -5134,17 +5184,35 @@ local function setDoorsAutoWalk(on)
                                         pcall(function() hum.Jump = true end)
                                     end
                                     alog("move", "иду: точка " .. tostring(i) .. "/" .. tostring(#wps))
-                                    hum:MoveTo(wp.Position)
-                                    local reached = hum.MoveToFinished:Wait()
-                                    if not reached then
+                                    if not moveToShort(hum, wp.Position, 4) then
                                         alog("stuck", "не дошёл до точки — пересчитаю маршрут")
                                         break -- застряли — пересчитаем маршрут
                                     end
                                 end
                             else
-                                -- маршрута нет — идём напрямик (тоже честно, через MoveTo)
-                                hum:MoveTo(Vector3.new(target.X, hrp.Position.Y, target.Z))
-                                tWait(1)
+                                -- 5.54: маршрут не построился (NoPath) — запасной обход:
+                                -- короткий шаг к цели; упёрлись в стену — шаг вбок, прыжок, снова вперёд
+                                local fwd = Vector3.new(target.X - hrp.Position.X, 0, target.Z - hrp.Position.Z)
+                                if fwd.Magnitude > 0.5 then
+                                    fwd = fwd.Unit
+                                    local p0 = hrp.Position
+                                    moveToShort(hum, hrp.Position + fwd * 3, 1.5)
+                                    local moved = (hrp.Position - p0).Magnitude
+                                    if moved < 0.8 then
+                                        alog("bug", "упёрся — обхожу вбок")
+                                        local side = doorsBugSide or 1
+                                        local perp = Vector3.new(-fwd.Z, 0, fwd.X) * side
+                                        local p1 = hrp.Position
+                                        moveToShort(hum, hrp.Position + perp * 4, 1.5)
+                                        if (hrp.Position - p1).Magnitude < 0.8 then
+                                            doorsBugSide = -side -- с этой стороны глухо — пробуем другую
+                                        end
+                                        if math.random() < 0.4 then
+                                            pcall(function() hum.Jump = true end)
+                                        end
+                                    end
+                                end
+                                tWait(0.1)
                             end
                             tWait(0.15)
                         end
@@ -5919,7 +5987,7 @@ Developer: Vibe Code (Mistral AI)]]
 
     -- 5.29: ОДНА строка функции — тумблер-строка и отдельная строка настроек убраны
     addFuncRow(1, "🔥 FPS Бустер", "FPS БУСТЕР: гасит лампы и тени, туман, пост-эффекты, частицы, чистит текстуры и материалы дальних комнат, мгновенно глушит эффекты новых комнат, прячет ники и аксессуары чужих игроков, снимает лимит кадров. «Открыть» — окошко FPS с живым счётчиком и тумблером буста. ⚙ — параметры буста. «i» — это описание.", "boost", openBoosterWindow)
-    addFuncRow(2, "🚶 Автоходьба: выкл", "АВТОХОДЬБА 2.0 (5.52 — твоя идея доработана!): скрипт сканирует комнату и строит НАСТОЯЩИЙ МАРШРУТ вокруг стен и мебели (поиск пути Roblox) — персонаж больше не лезет в стены. Идёт честной походкой со скоростью обычной ходьбы: для античита это обычное движение, никаких скачков, ТП нет. ЗАПЕРТАЯ ДВЕРЬ: если дверь на замке — скрипт сам найдёт ключ в комнате, сперва поведёт к нему, потом к двери. Дошёл до двери — открой её, и он пойдёт к следующей. На время автоходьбы твой джойстик спит (персонажем рулит хаб) — выключи, чтобы вернуть управление.", "tumbler", function()
+    addFuncRow(2, "🚶 Автоходьба: выкл", "АВТОХОДЬБА 2.0 (5.52 — твоя идея доработана!): скрипт сканирует комнату и строит МАРШРУТ вокруг стен и мебели; если маршрут не строится — запасной обход: шаг вбок, прыжок, снова вперёд. Идёт честной походкой со скоростью обычной ходьбы: для античита это обычное движение, никаких скачков, ТП нет. ЗАПЕРТАЯ ДВЕРЬ: если дверь на замке — скрипт сам найдёт ключ в комнате, сперва поведёт к нему, потом к двери. Дошёл до двери — открой её, и он пойдёт к следующей. На время автоходьбы твой джойстик спит (персонажем рулит хаб) — выключи, чтобы вернуть управление.", "tumbler", function()
         return setDoorsAutoWalk(not doorsAutoOn)
     end)
     local head = Instance.new("TextLabel")
@@ -6629,7 +6697,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.53 BETA loaded.")
+    print("[HUB UI] ✅ 5.54 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
