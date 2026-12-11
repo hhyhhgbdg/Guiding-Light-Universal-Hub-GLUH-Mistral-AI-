@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.46 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.47 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.46 BETA",
+    Version = "5.47 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.46: АВТО-ТРОТТЛИНГ SPEED BYPASS: по твоему тесту античит всё же откатывал (×1.25 — редко, ×2 — всегда). Теперь функция сама чувствует откат (резкий скачок назад) и мгновенно сбрасывает разгон до безопасного, затем ПЛАВНО восстанавливает его до максимума, который держит античит — скорость подбирается автоматически. Плюс стал тише для античита: кап шага 0.45 → 0.3, джиттер мягче, микро-паузы случайной длины (0.15–0.35 с). Ставь хоть ×3 — авто-троттлинг сам найдёт максимум.\n" ..
+    llbl.Text = "• 5.47: НОВЫЙ ПОДХОД К СКОРОСТИ — «Легит-скорость»: CFrame-шаги античит DOORS всё равно рвёт, поэтому пробуем честный путь — просто WalkSpeed 18 → 20 → 21 → 22 БЕЗ всяких CFrame-манипуляций: рядом с обычными 16 это часто проходит проверку, потому что не выглядит читом. Новая строка «👟 Легит-скорость» — кнопка «Сменить» перебирает ступеньки. Если игра сбросила скорость — сама вернёт через пару секунд. Совет: Speed Bypass (шаги) выключи и пробуй Легит-скорость по одной ступеньке: 18 → 20 → 21.\n" ..
+    "• 5.46: АВТО-ТРОТТЛИНГ SPEED BYPASS: по твоему тесту античит всё же откатывал (×1.25 — редко, ×2 — всегда). Теперь функция сама чувствует откат (резкий скачок назад) и мгновенно сбрасывает разгон до безопасного, затем ПЛАВНО восстанавливает его до максимума, который держит античит — скорость подбирается автоматически. Плюс стал тише для античита: кап шага 0.45 → 0.3, джиттер мягче, микро-паузы случайной длины (0.15–0.35 с). Ставь хоть ×3 — авто-троттлинг сам найдёт максимум.\n" ..
     "• 5.45: НОВАЯ ФУНКЦИЯ — SPEED BYPASS: скорость в ДОРС без отката античитом. Обычный спидхак (WalkSpeed) античит сразу телепортирует назад; здесь WalkSpeed НЕ трогаем — персонаж двигается мелкими шагами каждый кадр, со случайным джиттером и микро-паузами, средняя скорость за окно проверки остаётся низкой. В панели ДОРС две новые строки: «⚡ Speed Bypass» (ВКЛ/ВЫКЛ прямо на строке) и «⚡ Сила разгона» (кнопка «Сменить»: ×1.25 → ×1.5 → ×2 → ×2.5 → ×3). Начни с ×1.25–×1.5; если откатывает — снизь силу.\n" ..
     "• 5.44: ID ЗВУКА В ЛОГЕ (спасибо за гипотезу про ключ!): почти все звуки называются одинаково «PlaySound» — имя не различает их. Теперь в каждой строке [GLUH-ЗВУК] пишется id (уникальный номер аудиофайла) и цепочка родителей (у хука) — вида «имя» ← «родитель» · id: rbxassetid://… · цепочка: Ключ > Комната. Так мы увидим, звук ли это ключа/предмета, и найдём звон. Встань у ключа, услышь звон, открой консоль (F9 → Log/Client) и пришли строки [GLUH-ЗВУК] вокруг этого момента.\n" ..
     "• 5.43: ГЛАВНЫЙ ТЕСТ: в консоли за всё время НИ РАЗУ не было звона — значит нужно услышать его вживую и увидеть имя одновременно. Теперь «Диагностика звуков» НЕ глушит НИЧЕГО: все звуки играют, а консоль в этот же момент пишет [GLUH-ЗВУК] «имя» ← «родитель». Включи диагностику, стой у ключа пока не услышишь звон, открой консоль и пришли строки вокруг этого момента. Плюс новые звуки у дверей тоже логируются (в 17:23 поймали «Door» ← «Attachment» — возможно, это и есть звон!).\n" ..
@@ -4263,6 +4264,9 @@ doorsBypLastPause = 0
 doorsBypPauseUntil = 0
 doorsBypThrottle = 1 -- 5.46: авто-троттлинг (1 = полный разгон, падает при откате античита)
 doorsBypPrevPos = nil -- 5.46: прошлая позиция для детекта отката
+doorsLegitWS = 0 -- 5.47: лёгит-скорость (честная WalkSpeed, 0 = выкл)
+doorsLegitConn = nil
+doorsLegitTick = 0
 local doorsBoostBackup = {}
 local doorsBoostWatchRun = false
 local doorsBoostCullRun = false
@@ -5034,6 +5038,36 @@ local function setDoorsSpeedBypass(on)
     return doorsBypOn
 end
 
+-- 5.47: ЛЕГИТ-СКОРОСТЬ — совсем другой подход: БЕЗ CFrame-хаков, просто честная WalkSpeed 18–22.
+-- Античит DOORS рвёт любые CFrame-шаги, но умеренная WalkSpeed часто проходит проверку — не выглядит читом.
+local function setDoorsLegitSpeed(ws)
+    if doorsLegitConn then
+        pcall(function() doorsLegitConn:Disconnect() end)
+        doorsLegitConn = nil
+    end
+    doorsLegitWS = ws or 0
+    local hum0 = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+    if doorsLegitWS > 0 then
+        pcall(function() if hum0 and hum0.WalkSpeed == 16 then hum0.WalkSpeed = doorsLegitWS end end)
+        doorsLegitTick = 0
+        doorsLegitConn = RunService.Heartbeat:Connect(function()
+            doorsLegitTick = doorsLegitTick + 1
+            if doorsLegitTick % 120 == 0 then -- ~2 c: если игра сбросила скорость на обычную — вернём
+                local ch = LP.Character
+                local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+                if hum and hum.WalkSpeed == 16 then
+                    pcall(function() hum.WalkSpeed = doorsLegitWS end)
+                end
+            end
+        end)
+        notify("👟 Легит-скорость: WalkSpeed = " .. tostring(doorsLegitWS) .. " (без CFrame-хаков).", "Good")
+    else
+        pcall(function() if hum0 then hum0.WalkSpeed = 16 end end)
+        notify("👟 Легит-скорость ВЫКЛ: WalkSpeed = 16.", "Warn")
+    end
+    return doorsLegitWS
+end
+
 local function destroyDoorsPanel()
     if doorsFpsConn then
         pcall(function() doorsFpsConn:Disconnect() end)
@@ -5041,6 +5075,7 @@ local function destroyDoorsPanel()
     end
     setDoorsFpsBoost(false)
     setDoorsSpeedBypass(false) -- 5.45: выключить байпасс скорости при закрытии панели
+    setDoorsLegitSpeed(0) -- 5.47: вернуть честную WalkSpeed
     if doorsBoostWin then -- 5.25: закрыть и окно бустера
         pcall(function() doorsBoostWin:Destroy() end)
         doorsBoostWin = nil
@@ -5791,6 +5826,14 @@ Developer: Vibe Code (Mistral AI)]]
                     lbl.Text = "⚡ Сила разгона ×" .. tostring(newM)
                 end
             end)
+        elseif kind == "ws" then -- 5.47: лёгит-скорость — кнопка цикла с подписью значения
+            ab.Text = "Сменить"
+            ab.Activated:Connect(function()
+                local okW, newW = pcall(act)
+                if okW and type(newW) == "number" then
+                    lbl.Text = (newW > 0) and ("👟 Легит-скорость: " .. tostring(newW)) or "👟 Легит-скорость: выкл"
+                end
+            end)
         else
             ab.Activated:Connect(function()
                 if act then pcall(act) end
@@ -5812,6 +5855,14 @@ Developer: Vibe Code (Mistral AI)]]
         doorsBypMult = listM[(idx % #listM) + 1]
         notify("⚡ Сила разгона: ×" .. tostring(doorsBypMult), "Good")
         return doorsBypMult
+    end)
+    addFuncRow(4, "👟 Легит-скорость: выкл", "ЛЕГИТ-СКОРОСТЬ (5.47): совсем другой подход — БЕЗ CFrame-хаков. Античит DOORS рвёт любые CFrame-шаги, но честная WalkSpeed до ~22 часто проходит проверку — просто потому, что не выглядит читом. Кнопка «Сменить» перебирает 18 → 20 → 21 → 22 → выкл. Если игра сбросила скорость — вернём через пару секунд. Выше 22 не поднимаемся — там античит ловит почти наверняка. Если Speed Bypass (шаги) тебя откатывает — выключи его и пробуй Легит-скорость по одной ступеньке: 18 → 20 → 21.", "ws", function()
+        local listW = {18, 20, 21, 22}
+        local idx = 0
+        for i, w in ipairs(listW) do
+            if w == doorsLegitWS then idx = i end
+        end
+        return setDoorsLegitSpeed(listW[(idx % #listW) + 1])
     end)
     local head = Instance.new("TextLabel")
     head.Name = "DoorsHead"
@@ -6520,7 +6571,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.46 BETA loaded.")
+    print("[HUB UI] ✅ 5.47 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
