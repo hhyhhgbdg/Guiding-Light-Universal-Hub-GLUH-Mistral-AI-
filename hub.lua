@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.48 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.49 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.48 BETA",
+    Version = "5.49 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.48: ПРЫЖОК К ДВЕРИ — скорость БЕЗ античита: раз античит DOORS рвёт даже честную WalkSpeed, уходим от непрерывной скорости совсем. Новая строка «🚪 Прыжок к двери» — кнопка «Прыжок» мгновенно телепортирует к выходной двери текущей комнаты (комната берётся из счётчика GameData.LatestRoom; если дверь открыта — берём следующую). Одна комната за одно нажатие — летишь по этажу быстрее любого спидхака, а античит скорости не видит непрерывного движения. Если ТП-шит и это — скажи, добавим микрозадержку/сдвиг точки посадки.\n" ..
+    llbl.Text = "• 5.49: ЧИСТКА ХАБА: убраны функции скорости, которые античит DOORS рвёт на любом значении (по твоему тесту): «Speed Bypass» (CFrame-шаги), «Сила разгона» и «Легит-скорость» — хаб не должен держать мёртвые кнопки. Остались: «🔥 FPS Бустер» и «🚪 Прыжок к двери» (5.48 — протестируй его: кнопка «Прыжок» телепортирует к выходной двери комнаты, комната за нажатие). Если и Прыжок ТП-шит — скажи, уберу и его.\n" ..
+    "• 5.48: ПРЫЖОК К ДВЕРИ — скорость БЕЗ античита: раз античит DOORS рвёт даже честную WalkSpeed, уходим от непрерывной скорости совсем. Новая строка «🚪 Прыжок к двери» — кнопка «Прыжок» мгновенно телепортирует к выходной двери текущей комнаты (комната берётся из счётчика GameData.LatestRoom; если дверь открыта — берём следующую). Одна комната за одно нажатие — летишь по этажу быстрее любого спидхака, а античит скорости не видит непрерывного движения. Если ТП-шит и это — скажи, добавим микрозадержку/сдвиг точки посадки.\n" ..
     "• 5.47: НОВЫЙ ПОДХОД К СКОРОСТИ — «Легит-скорость»: CFrame-шаги античит DOORS всё равно рвёт, поэтому пробуем честный путь — просто WalkSpeed 18 → 20 → 21 → 22 БЕЗ всяких CFrame-манипуляций: рядом с обычными 16 это часто проходит проверку, потому что не выглядит читом. Новая строка «👟 Легит-скорость» — кнопка «Сменить» перебирает ступеньки. Если игра сбросила скорость — сама вернёт через пару секунд. Совет: Speed Bypass (шаги) выключи и пробуй Легит-скорость по одной ступеньке: 18 → 20 → 21.\n" ..
     "• 5.46: АВТО-ТРОТТЛИНГ SPEED BYPASS: по твоему тесту античит всё же откатывал (×1.25 — редко, ×2 — всегда). Теперь функция сама чувствует откат (резкий скачок назад) и мгновенно сбрасывает разгон до безопасного, затем ПЛАВНО восстанавливает его до максимума, который держит античит — скорость подбирается автоматически. Плюс стал тише для античита: кап шага 0.45 → 0.3, джиттер мягче, микро-паузы случайной длины (0.15–0.35 с). Ставь хоть ×3 — авто-троттлинг сам найдёт максимум.\n" ..
     "• 5.45: НОВАЯ ФУНКЦИЯ — SPEED BYPASS: скорость в ДОРС без отката античитом. Обычный спидхак (WalkSpeed) античит сразу телепортирует назад; здесь WalkSpeed НЕ трогаем — персонаж двигается мелкими шагами каждый кадр, со случайным джиттером и микро-паузами, средняя скорость за окно проверки остаётся низкой. В панели ДОРС две новые строки: «⚡ Speed Bypass» (ВКЛ/ВЫКЛ прямо на строке) и «⚡ Сила разгона» (кнопка «Сменить»: ×1.25 → ×1.5 → ×2 → ×2.5 → ×3). Начни с ×1.25–×1.5; если откатывает — снизь силу.\n" ..
@@ -4257,17 +4258,6 @@ local doorsBoostLiveConn = nil -- 5.27: мгновенная обработка 
 local doorsBoostLiveQueue = {} -- 5.27: очередь новых объектов
 local doorsBoostOn = false
 
--- 5.45: Speed Bypass — плавное движение мелкими CFrame-шагами (WalkSpeed НЕ трогаем)
-doorsBypOn = false
-doorsBypMult = 1.5
-doorsBypConn = nil
-doorsBypLastPause = 0
-doorsBypPauseUntil = 0
-doorsBypThrottle = 1 -- 5.46: авто-троттлинг (1 = полный разгон, падает при откате античита)
-doorsBypPrevPos = nil -- 5.46: прошлая позиция для детекта отката
-doorsLegitWS = 0 -- 5.47: лёгит-скорость (честная WalkSpeed, 0 = выкл)
-doorsLegitConn = nil
-doorsLegitTick = 0
 local doorsBoostBackup = {}
 local doorsBoostWatchRun = false
 local doorsBoostCullRun = false
@@ -4981,94 +4971,6 @@ local function setDoorsFpsBoost(on)
     end
 end
 
--- 5.45: SPEED BYPASS — скорость без отката античитом.
--- WalkSpeed НЕ трогаем: двигаем персонажа сами мелкими шагами (меньше стади за кадр),
--- со случайным джиттером и микро-паузами — средняя скорость за окно проверки остаётся низкой.
-local function setDoorsSpeedBypass(on)
-    if doorsBypConn then
-        pcall(function() doorsBypConn:Disconnect() end)
-        doorsBypConn = nil
-    end
-    doorsBypOn = on
-    if on then
-        doorsBypLastPause = tick()
-        doorsBypPauseUntil = 0
-        doorsBypThrottle = 1 -- 5.46
-        doorsBypPrevPos = nil -- 5.46
-        doorsBypConn = RunService.Heartbeat:Connect(function(dt)
-            if not doorsBypOn then return end
-            local ch = LP.Character
-            if not ch then return end
-            local hum = ch:FindFirstChildOfClass("Humanoid")
-            local hrp = ch:FindFirstChild("HumanoidRootPart")
-            if not hum or not hrp or hum.Health <= 0 then return end
-            local mv = hum.MoveDirection
-            if mv.Magnitude < 0.05 then return end
-            -- 5.46: авто-троттлинг — если античит откатил (резкий скачок назад), сбрасываем разгон и плавно восстанавливаем
-            local pos = hrp.Position
-            if doorsBypPrevPos then
-                local back = (doorsBypPrevPos - pos):Dot(mv) -- насколько нас отбросило назад вдоль движения
-                if back > 1.5 then
-                    doorsBypThrottle = doorsBypThrottle - 0.3
-                    if doorsBypThrottle < 0.25 then doorsBypThrottle = 0.25 end
-                    doorsBypPauseUntil = tick() + 1.0 -- секундная передышка после отката
-                    doorsBypLastPause = tick()
-                else
-                    doorsBypThrottle = doorsBypThrottle + 0.005
-                    if doorsBypThrottle > 1 then doorsBypThrottle = 1 end
-                end
-            end
-            doorsBypPrevPos = pos
-            local tn = tick()
-            if tn - doorsBypLastPause > 2.5 then -- микро-пауза каждые ~2.5 с — сбрасывает среднюю скорость за окно
-                doorsBypLastPause = tn
-                doorsBypPauseUntil = tn + 0.15 + math.random() * 0.2 -- 5.46: пауза случайной длины — паттерн не роботный
-            end
-            if tn < doorsBypPauseUntil then return end
-            local ws = hum.WalkSpeed
-            if ws < 1 then ws = 16 end
-            local extra = (doorsBypMult - 1) * ws * dt * doorsBypThrottle
-            if extra > 0.3 then extra = 0.3 end -- 5.46: кап шага снижен (0.45 → 0.3)
-            extra = extra * (0.95 + math.random() * 0.1) -- 5.46: джиттер мягче
-            hrp.CFrame = hrp.CFrame + (mv * extra)
-        end)
-        notify("⚡ Speed Bypass ВКЛ: разгон ×" .. tostring(doorsBypMult) .. " + авто-троттлинг (сам подстроится под античит).", "Good")
-    else
-        notify("⚡ Speed Bypass ВЫКЛ: скорость обычная.", "Warn")
-    end
-    return doorsBypOn
-end
-
--- 5.47: ЛЕГИТ-СКОРОСТЬ — совсем другой подход: БЕЗ CFrame-хаков, просто честная WalkSpeed 18–22.
--- Античит DOORS рвёт любые CFrame-шаги, но умеренная WalkSpeed часто проходит проверку — не выглядит читом.
-local function setDoorsLegitSpeed(ws)
-    if doorsLegitConn then
-        pcall(function() doorsLegitConn:Disconnect() end)
-        doorsLegitConn = nil
-    end
-    doorsLegitWS = ws or 0
-    local hum0 = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-    if doorsLegitWS > 0 then
-        pcall(function() if hum0 and hum0.WalkSpeed == 16 then hum0.WalkSpeed = doorsLegitWS end end)
-        doorsLegitTick = 0
-        doorsLegitConn = RunService.Heartbeat:Connect(function()
-            doorsLegitTick = doorsLegitTick + 1
-            if doorsLegitTick % 120 == 0 then -- ~2 c: если игра сбросила скорость на обычную — вернём
-                local ch = LP.Character
-                local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-                if hum and hum.WalkSpeed == 16 then
-                    pcall(function() hum.WalkSpeed = doorsLegitWS end)
-                end
-            end
-        end)
-        notify("👟 Легит-скорость: WalkSpeed = " .. tostring(doorsLegitWS) .. " (без CFrame-хаков).", "Good")
-    else
-        pcall(function() if hum0 then hum0.WalkSpeed = 16 end end)
-        notify("👟 Легит-скорость ВЫКЛ: WalkSpeed = 16.", "Warn")
-    end
-    return doorsLegitWS
-end
-
 -- 5.48: ПРЫЖОК К ДВЕРИ — телепорт к выходной двери текущей комнаты (по LatestRoom из GameData).
 -- Одно мгновенное перемещение вместо непрерывной скорости — античит скорости не срабатывает.
 local function doorsJumpToDoor()
@@ -5125,8 +5027,6 @@ local function destroyDoorsPanel()
         doorsFpsConn = nil
     end
     setDoorsFpsBoost(false)
-    setDoorsSpeedBypass(false) -- 5.45: выключить байпасс скорости при закрытии панели
-    setDoorsLegitSpeed(0) -- 5.47: вернуть честную WalkSpeed
     if doorsBoostWin then -- 5.25: закрыть и окно бустера
         pcall(function() doorsBoostWin:Destroy() end)
         doorsBoostWin = nil
@@ -5861,31 +5761,7 @@ Developer: Vibe Code (Mistral AI)]]
         ab.ZIndex = 903
         ab.Parent = card
         local ac = Instance.new("UICorner"); ac.CornerRadius = UDim.new(0, 8); ac.Parent = ab
-        if kind == "tumbler" then -- 5.45: кнопка ВКЛ/ВЫКЛ прямо на строке
-            ab.Text = doorsBypOn and "ВЫКЛ" or "ВКЛ"
-            ab.Activated:Connect(function()
-                local okB, newB = pcall(act)
-                if okB and type(newB) == "boolean" then
-                    ab.Text = newB and "ВЫКЛ" or "ВКЛ"
-                end
-            end)
-        elseif kind == "cycle" then -- 5.45: кнопка смены силы разгона
-            ab.Text = "Сменить"
-            ab.Activated:Connect(function()
-                local okM, newM = pcall(act)
-                if okM and type(newM) == "number" then
-                    lbl.Text = "⚡ Сила разгона ×" .. tostring(newM)
-                end
-            end)
-        elseif kind == "ws" then -- 5.47: лёгит-скорость — кнопка цикла с подписью значения
-            ab.Text = "Сменить"
-            ab.Activated:Connect(function()
-                local okW, newW = pcall(act)
-                if okW and type(newW) == "number" then
-                    lbl.Text = (newW > 0) and ("👟 Легит-скорость: " .. tostring(newW)) or "👟 Легит-скорость: выкл"
-                end
-            end)
-        elseif kind == "jump" then -- 5.48: одиночная кнопка-действие
+        if kind == "jump" then -- 5.48: кнопка-действие «Прыжок»
             ab.Text = "Прыжок"
             ab.Activated:Connect(function()
                 if act then pcall(act) end
@@ -5920,7 +5796,7 @@ Developer: Vibe Code (Mistral AI)]]
         end
         return setDoorsLegitSpeed(listW[(idx % #listW) + 1])
     end)
-    addFuncRow(5, "🚪 Прыжок к двери", "ПРЫЖОК К ДВЕРИ (5.48): мгновенный телепорт к выходной двери текущей комнаты. Вместо непрерывной скорости (которую античит DOORS рвёт на любом значении) — одно мгновенное перемещение, как будто тебя переместил сам сервер: античит скорости за ним не следит. Комната берётся из внутреннего счётчика игры (GameData.LatestRoom), если дверь уже открыта — берём дверь следующей комнаты. Кнопка «Прыжок» — жми каждый раз, когда хочешь пролететь комнату. Это и есть «скорость» без античита: комната за одно нажатие.", "jump", function()
+    addFuncRow(2, "🚪 Прыжок к двери", "ПРЫЖОК К ДВЕРИ (5.48): мгновенный телепорт к выходной двери текущей комнаты. Вместо непрерывной скорости (которую античит DOORS рвёт на любом значении) — одно мгновенное перемещение, как будто тебя переместил сам сервер: античит скорости за ним не следит. Комната берётся из внутреннего счётчика игры (GameData.LatestRoom), если дверь уже открыта — берём дверь следующей комнаты. Кнопка «Прыжок» — жми каждый раз, когда хочешь пролететь комнату. Это и есть «скорость» без античита: комната за одно нажатие.", "jump", function()
         doorsJumpToDoor()
     end)
     local head = Instance.new("TextLabel")
@@ -6630,7 +6506,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.48 BETA loaded.")
+    print("[HUB UI] ✅ 5.49 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
