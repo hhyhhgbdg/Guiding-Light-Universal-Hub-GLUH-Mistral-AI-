@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.47 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.48 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.47 BETA",
+    Version = "5.48 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.47: НОВЫЙ ПОДХОД К СКОРОСТИ — «Легит-скорость»: CFrame-шаги античит DOORS всё равно рвёт, поэтому пробуем честный путь — просто WalkSpeed 18 → 20 → 21 → 22 БЕЗ всяких CFrame-манипуляций: рядом с обычными 16 это часто проходит проверку, потому что не выглядит читом. Новая строка «👟 Легит-скорость» — кнопка «Сменить» перебирает ступеньки. Если игра сбросила скорость — сама вернёт через пару секунд. Совет: Speed Bypass (шаги) выключи и пробуй Легит-скорость по одной ступеньке: 18 → 20 → 21.\n" ..
+    llbl.Text = "• 5.48: ПРЫЖОК К ДВЕРИ — скорость БЕЗ античита: раз античит DOORS рвёт даже честную WalkSpeed, уходим от непрерывной скорости совсем. Новая строка «🚪 Прыжок к двери» — кнопка «Прыжок» мгновенно телепортирует к выходной двери текущей комнаты (комната берётся из счётчика GameData.LatestRoom; если дверь открыта — берём следующую). Одна комната за одно нажатие — летишь по этажу быстрее любого спидхака, а античит скорости не видит непрерывного движения. Если ТП-шит и это — скажи, добавим микрозадержку/сдвиг точки посадки.\n" ..
+    "• 5.47: НОВЫЙ ПОДХОД К СКОРОСТИ — «Легит-скорость»: CFrame-шаги античит DOORS всё равно рвёт, поэтому пробуем честный путь — просто WalkSpeed 18 → 20 → 21 → 22 БЕЗ всяких CFrame-манипуляций: рядом с обычными 16 это часто проходит проверку, потому что не выглядит читом. Новая строка «👟 Легит-скорость» — кнопка «Сменить» перебирает ступеньки. Если игра сбросила скорость — сама вернёт через пару секунд. Совет: Speed Bypass (шаги) выключи и пробуй Легит-скорость по одной ступеньке: 18 → 20 → 21.\n" ..
     "• 5.46: АВТО-ТРОТТЛИНГ SPEED BYPASS: по твоему тесту античит всё же откатывал (×1.25 — редко, ×2 — всегда). Теперь функция сама чувствует откат (резкий скачок назад) и мгновенно сбрасывает разгон до безопасного, затем ПЛАВНО восстанавливает его до максимума, который держит античит — скорость подбирается автоматически. Плюс стал тише для античита: кап шага 0.45 → 0.3, джиттер мягче, микро-паузы случайной длины (0.15–0.35 с). Ставь хоть ×3 — авто-троттлинг сам найдёт максимум.\n" ..
     "• 5.45: НОВАЯ ФУНКЦИЯ — SPEED BYPASS: скорость в ДОРС без отката античитом. Обычный спидхак (WalkSpeed) античит сразу телепортирует назад; здесь WalkSpeed НЕ трогаем — персонаж двигается мелкими шагами каждый кадр, со случайным джиттером и микро-паузами, средняя скорость за окно проверки остаётся низкой. В панели ДОРС две новые строки: «⚡ Speed Bypass» (ВКЛ/ВЫКЛ прямо на строке) и «⚡ Сила разгона» (кнопка «Сменить»: ×1.25 → ×1.5 → ×2 → ×2.5 → ×3). Начни с ×1.25–×1.5; если откатывает — снизь силу.\n" ..
     "• 5.44: ID ЗВУКА В ЛОГЕ (спасибо за гипотезу про ключ!): почти все звуки называются одинаково «PlaySound» — имя не различает их. Теперь в каждой строке [GLUH-ЗВУК] пишется id (уникальный номер аудиофайла) и цепочка родителей (у хука) — вида «имя» ← «родитель» · id: rbxassetid://… · цепочка: Ключ > Комната. Так мы увидим, звук ли это ключа/предмета, и найдём звон. Встань у ключа, услышь звон, открой консоль (F9 → Log/Client) и пришли строки [GLUH-ЗВУК] вокруг этого момента.\n" ..
@@ -5068,6 +5069,56 @@ local function setDoorsLegitSpeed(ws)
     return doorsLegitWS
 end
 
+-- 5.48: ПРЫЖОК К ДВЕРИ — телепорт к выходной двери текущей комнаты (по LatestRoom из GameData).
+-- Одно мгновенное перемещение вместо непрерывной скорости — античит скорости не срабатывает.
+local function doorsJumpToDoor()
+    local ch = LP.Character
+    local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+    local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+    if not hum or not hrp or hum.Health <= 0 then
+        notify("🚪 Персонаж не найден.", "Close")
+        return
+    end
+    local okJ, errJ = pcall(function()
+        local num = 0
+        pcall(function() num = game:GetService("ReplicatedStorage").GameData.LatestRoom.Value end)
+        local rooms = workspace:FindFirstChild("CurrentRooms")
+        if not rooms then error("папка CurrentRooms не найдена") end
+        local dpart = nil
+        for _, rn in ipairs({num, num + 1, num - 1}) do -- если дверь уже открыта/удалена — берём следующую/предыдущую комнату
+            local room = rooms:FindFirstChild(tostring(rn))
+            if room and not dpart then
+                local dm = room:FindFirstChild("Door")
+                if not dm then
+                    for _, d in ipairs(room:GetChildren()) do
+                        if string.find(string.lower(tostring(d.Name)), "door", 1, true) then
+                            dm = d
+                            break
+                        end
+                    end
+                end
+                if dm then
+                    if dm:IsA("BasePart") then
+                        dpart = dm
+                    elseif dm:IsA("Model") then
+                        dpart = dm.PrimaryPart or dm:FindFirstChild("Door") or dm:FindFirstChildWhichIsA("BasePart")
+                    end
+                end
+            end
+        end
+        if not dpart then error("дверь не найдена в комнатах " .. tostring(num) .. "/" .. tostring(num + 1)) end
+        local pos = dpart.Position + Vector3.new(0, 3, 0)
+        local look = dpart.CFrame.LookVector
+        local land = pos - look * 4 -- встанем в 4 стади от двери, лицом к ней
+        hrp.CFrame = CFrame.lookAt(land, land - look)
+    end)
+    if okJ then
+        notify("🚪 Прыжок к двери выполнен.", "Good")
+    else
+        notify("🚪 Не вышло: " .. tostring(errJ), "Close")
+    end
+end
+
 local function destroyDoorsPanel()
     if doorsFpsConn then
         pcall(function() doorsFpsConn:Disconnect() end)
@@ -5834,6 +5885,11 @@ Developer: Vibe Code (Mistral AI)]]
                     lbl.Text = (newW > 0) and ("👟 Легит-скорость: " .. tostring(newW)) or "👟 Легит-скорость: выкл"
                 end
             end)
+        elseif kind == "jump" then -- 5.48: одиночная кнопка-действие
+            ab.Text = "Прыжок"
+            ab.Activated:Connect(function()
+                if act then pcall(act) end
+            end)
         else
             ab.Activated:Connect(function()
                 if act then pcall(act) end
@@ -5863,6 +5919,9 @@ Developer: Vibe Code (Mistral AI)]]
             if w == doorsLegitWS then idx = i end
         end
         return setDoorsLegitSpeed(listW[(idx % #listW) + 1])
+    end)
+    addFuncRow(5, "🚪 Прыжок к двери", "ПРЫЖОК К ДВЕРИ (5.48): мгновенный телепорт к выходной двери текущей комнаты. Вместо непрерывной скорости (которую античит DOORS рвёт на любом значении) — одно мгновенное перемещение, как будто тебя переместил сам сервер: античит скорости за ним не следит. Комната берётся из внутреннего счётчика игры (GameData.LatestRoom), если дверь уже открыта — берём дверь следующей комнаты. Кнопка «Прыжок» — жми каждый раз, когда хочешь пролететь комнату. Это и есть «скорость» без античита: комната за одно нажатие.", "jump", function()
+        doorsJumpToDoor()
     end)
     local head = Instance.new("TextLabel")
     head.Name = "DoorsHead"
@@ -6571,7 +6630,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.47 BETA loaded.")
+    print("[HUB UI] ✅ 5.48 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
