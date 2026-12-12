@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.60 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.61 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.60 BETA",
+    Version = "5.61 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.60: НОВОЕ — 👻 НОКЛИП (твоя идея): в панели DOORS появилась строка-тумблер «👻 Ноклип». ВКЛ — стены, двери и мебель становятся проходимыми: персонаж идёт сквозь них ОБЫЧНОЙ ходьбой (никакой скорости, никаких телепортов — античиту нечего заметить). ВЫКЛ — всё возвращается. Осторожно: за стенами ловушки (Rush, ямы, пустота). АВТОХОДЬБА удалена совсем (5.59) и не возвращается.\n" ..
+    llbl.Text = "• 5.61: НОКЛИП 2.0 (пробуем ещё, как ты и просил): когда включаешь Ноклип, хаб теперь ищет КЛИЕНТСКИЕ античит-скрипты (они могут как раз просить сервер вернуть тебя назад) и усыпляет их, а весь список пишет в дев-консоль (F9) с тегом [GLUH-НОКЛИП]. При выключении всё возвращается. ТЕСТ: включи Ноклип, пройди сквозь стену. Если снова вернёт назад — пришли скрин консоли F9 со строками [GLUH-НОКЛИП]: по ним я увижу, что там за скрипты, и выберу следующую цель.\n" ..
+    "• 5.60: НОВОЕ — 👻 НОКЛИП (твоя идея): в панели DOORS появилась строка-тумблер «👻 Ноклип». ВКЛ — стены, двери и мебель становятся проходимыми: персонаж идёт сквозь них ОБЫЧНОЙ ходьбой (никакой скорости, никаких телепортов — античиту нечего заметить). ВЫКЛ — всё возвращается. Осторожно: за стенами ловушки (Rush, ямы, пустота). АВТОХОДЬБА удалена совсем (5.59) и не возвращается.\n" ..
     "• 5.59: АВТОХОДЬБА УДАЛЕНА ИЗ ХАБА (по твоему решению — совсем не рассматриваем): эксперименты со скоростью/дверями в DOORS закрыты по правилу «не работает — убирай». В панели подскрипта остался «🔥 FPS Бустер». Если захочешь вернуть автоходьбу (или сделать иначе) — скажи, код сохранён.\n" ..
     "• 5.58: КЛЮЧИ УБРАНЫ (по твоему решению): автоходьба теперь ВСЕГДА идёт прямо к двери — просто и надёжно, как в 5.51. В запертой комнате сам дойдёт до двери и будет ждать, пока возьмёшь ключ и откроешь. Никакой логики замков — меньше кода, меньше сюрпризов.\n" ..
     "• 5.57: ФИКС «идёт только к ключу»: у ключа теперь стоит не вечно — 6 секунд (пробует схватить), а дальше идёт К ДВЕРИ, даже если игра ещё считает ключ. В следующей запертой комнате — снова сперва к ключу. Если ключ не взялся сам — возьми его руками, пока он стоит у двери и ждёт.\n" ..
@@ -4847,6 +4848,35 @@ end
 -- 5.60: НОКЛИП — стены/двери/мебель проходимы, ходьба обычная (без скорости и ТП)
 local doorsNoclipOn = false
 local doorsNoclipConn = nil
+-- 5.61: НОКЛИП 2.0 — ищем и усыпляем КЛИЕНТСКИЕ античит-скрипты (они могут просить сервер вернуть назад)
+local doorsACMutedList = {}
+local function doorsNoclipScanAC()
+    local cnt = 0
+    local root = LP:FindFirstChildOfClass("PlayerScripts")
+    if root then
+        for _, d in ipairs(root:GetDescendants()) do
+            if d:IsA("LocalScript") then
+                local nm = string.lower(d.Name)
+                if string.find(nm, "anti", 1, true) or string.find(nm, "cheat", 1, true)
+                    or string.find(nm, "valid", 1, true) or string.find(nm, "watch", 1, true)
+                    or string.find(nm, "detect", 1, true) then
+                    pcall(function()
+                        table.insert(doorsACMutedList, d)
+                        d.Disabled = true
+                    end)
+                    cnt = cnt + 1
+                    print("[GLUH-НОКЛИП] усыплён клиентский скрипт: " .. d:GetFullName())
+                end
+            end
+        end
+        print("[GLUH-НОКЛИП] всего LocalScripts в PlayerScripts: " .. tostring(#root:GetDescendants()))
+        for _, d in ipairs(root:GetChildren()) do
+            print("[GLUH-НОКЛИП] корень PlayerScripts: " .. d.Name .. " (" .. d.ClassName .. ")")
+        end
+    end
+    return cnt
+end
+
 local function setDoorsNoclip(on)
     if on == doorsNoclipOn then return doorsNoclipOn end
     doorsNoclipOn = on
@@ -4865,7 +4895,13 @@ local function setDoorsNoclip(on)
                 end
             end
         end)
-        notify("👻 Ноклип ВКЛ: стены, двери и мебель проходимы. Ходьба обычная — античиту нечего заметить.", "Good")
+        local acFound = 0
+        pcall(function() acFound = doorsNoclipScanAC() end)
+        if acFound > 0 then
+            notify("👻 Ноклип 2.0 ВКЛ: усыплено клиентских античит-скриптов: " .. acFound .. ". Пробуй пройти сквозь стену — если снова вернёт, проверка точно на сервере.", "Good")
+        else
+            notify("👻 Ноклип 2.0 ВКЛ: клиентские античит-скрипты не найдены — похоже, проверка на сервере. Пробуй сквозь стену.", "Good")
+        end
     else
         if ch then
             for _, p in ipairs(ch:GetDescendants()) do
@@ -4874,6 +4910,10 @@ local function setDoorsNoclip(on)
                 end
             end
         end
+        for _, dsc in ipairs(doorsACMutedList) do
+            pcall(function() dsc.Disabled = false end)
+        end
+        doorsACMutedList = {}
         notify("👻 Ноклип ВЫКЛ: стены вернулись.", "Close")
     end
     return doorsNoclipOn
@@ -6483,7 +6523,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.60 BETA loaded.")
+    print("[HUB UI] ✅ 5.61 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
