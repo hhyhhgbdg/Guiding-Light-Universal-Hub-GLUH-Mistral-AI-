@@ -4272,17 +4272,15 @@ local doorsSetWin = nil -- 5.28: отдельное окно настроек б
 local doorsHelpWin = nil -- 5.28: отдельное окно «i» (описание функции)
 local doorsBoostLiveConn = nil -- 5.27: мгновенная обработка новых объектов
 local doorsBoostLiveQueue = {} -- 5.27: очередь новых объектов
-local doorsBoostOn = false
 
 local doorsBoostBackup = {}
-local doorsBoostWatchRun = false
-local doorsBoostCullRun = false
 local doorsBoostCullTouched = {}
 local doorsBoostCullCache = {}
 
 -- 5.29: параметры бустера. ВАЖНО: объявлены ДО doorsBoostScan/doorsBoostDeepScan —
 -- в 5.28 конфиг стоял ниже по коду, сканы видели nil и падали (свет не гасился).
 local doorsBoostCfg = {
+    on = false, watchRun = false, cullRun = false, -- 5.65fix: было отдельными local (лимит регистров)
     cullR = 300,         -- радиус чистки дальних комнат (авто, без кнопок)
     lampOff = true,      -- гасить лампы целиком
     texOff = true,       -- чистить текстуры и декали
@@ -4394,7 +4392,7 @@ local function doorsBoostHookSound(obj)
     pcall(function() obj:SetAttribute("GLUHHooked", true) end)
     pcall(function()
         obj.Played:Connect(function()
-            if not doorsBoostOn or not doorsBoostCfg.soundOff then return end
+            if not doorsBoostCfg.on or not doorsBoostCfg.soundOff then return end
             local isW = false
             local nmH = string.lower(tostring(obj.Name))
             if string.find(nmH, "rush", 1, true) or string.find(nmH, "ambush", 1, true) or string.find(nmH, "screech", 1, true) or doorsBoostIsGuiding(obj) then
@@ -4550,7 +4548,7 @@ local function doorsBoostDeepScan()
     tSpawn(function()
         local objs = workspace:GetDescendants()
         for i, obj in ipairs(objs) do
-            if not doorsBoostOn then return end
+            if not doorsBoostCfg.on then return end
             local cn = obj.ClassName
             if cn == "Decal" or cn == "Texture" then
                 local ok, val = pcall(function() return obj.Transparency end)
@@ -4696,7 +4694,7 @@ local function doorsBoostCullTick()
         local cp = cam.CFrame.Position
         local myChar = Players.LocalPlayer and Players.LocalPlayer.Character
         for _, it in ipairs(doorsBoostCullCache) do
-            if not doorsBoostOn then return end
+            if not doorsBoostCfg.on then return end
             -- 5.21: позиция из кэша — не читаем свойство на каждом тике
             local d = (it.pos - cp).Magnitude
             local touched = doorsBoostCullTouched[it.o]
@@ -4851,18 +4849,17 @@ end
 
 
 -- 5.64: ШПИОН — ловим, ЧТО меняет сторонний ноклип-скрипт (Twinkhook), чтобы повторить его трюк
-local doorsSpyOn = false
-local doorsSpyConn = nil
-local doorsSpyLast = nil
+-- 5.65fix: состояния шпиона в одной таблице (лимит регистров Luau 200)
+local doorsSpyState = { on = false, conn = nil, last = nil }
 local function setDoorsSpy(on)
-    if on == doorsSpyOn then return doorsSpyOn end
-    doorsSpyOn = on
-    if doorsSpyConn then
-        pcall(function() doorsSpyConn:Disconnect() end)
-        doorsSpyConn = nil
+    if on == doorsSpyState.on then return doorsSpyState.on end
+    doorsSpyState.on = on
+    if doorsSpyState.conn then
+        pcall(function() doorsSpyState.conn:Disconnect() end)
+        doorsSpyState.conn = nil
     end
     if on then
-        doorsSpyLast = nil
+        doorsSpyState.last = nil
         pcall(function()
             print("[GLUH-ШПИОН] ====== ШПИОН ВКЛ. Включи ноклип Twinkhook и пройди сквозь стену ======")
             for _, rootName in ipairs({"StarterGui", "ReplicatedFirst"}) do
@@ -4876,7 +4873,7 @@ local function setDoorsSpy(on)
                 end
             end
         end)
-        doorsSpyConn = RunService.Heartbeat:Connect(function()
+        doorsSpyState.conn = RunService.Heartbeat:Connect(function()
             local c = LP.Character
             if not c then return end
             local hum = c:FindFirstChildOfClass("Humanoid")
@@ -4894,59 +4891,58 @@ local function setDoorsSpy(on)
                     snap.cgroups[p.Name] = okG and tostring(g) or "?"
                 end
             end
-            if doorsSpyLast then
+            if doorsSpyState.last then
                 local function say(msg)
                     print("[GLUH-ШПИОН] " .. msg)
                 end
-                if doorsSpyLast.state ~= snap.state then
-                    say("Humanoid.State: " .. doorsSpyLast.state .. "  ->  " .. snap.state)
+                if doorsSpyState.last.state ~= snap.state then
+                    say("Humanoid.State: " .. doorsSpyState.last.state .. "  ->  " .. snap.state)
                 end
-                if doorsSpyLast.hip ~= snap.hip then
-                    say("HipHeight: " .. doorsSpyLast.hip .. "  ->  " .. snap.hip)
+                if doorsSpyState.last.hip ~= snap.hip then
+                    say("HipHeight: " .. doorsSpyState.last.hip .. "  ->  " .. snap.hip)
                 end
-                if doorsSpyLast.plat ~= snap.plat then
-                    say("PlatformStand: " .. doorsSpyLast.plat .. "  ->  " .. snap.plat)
+                if doorsSpyState.last.plat ~= snap.plat then
+                    say("PlatformStand: " .. doorsSpyState.last.plat .. "  ->  " .. snap.plat)
                 end
-                if doorsSpyLast.vel ~= snap.vel then
-                    say("Скорость HRP: " .. doorsSpyLast.vel .. "  ->  " .. snap.vel)
+                if doorsSpyState.last.vel ~= snap.vel then
+                    say("Скорость HRP: " .. doorsSpyState.last.vel .. "  ->  " .. snap.vel)
                 end
                 for name, v in pairs(snap.collides) do
-                    local pv = doorsSpyLast.collides[name]
+                    local pv = doorsSpyState.last.collides[name]
                     if pv and pv ~= v then
                         say("CanCollide " .. name .. ": " .. pv .. "  ->  " .. v)
                     end
-                    local pg = doorsSpyLast.cgroups[name]
+                    local pg = doorsSpyState.last.cgroups[name]
                     local ng = snap.cgroups[name]
                     if pg and ng ~= "?" and pg ~= ng then
                         say("CollisionGroup " .. name .. ": " .. pg .. "  ->  " .. ng)
                     end
                 end
             end
-            doorsSpyLast = snap
+            doorsSpyState.last = snap
         end)
         notify("🕵️ Шпион ВКЛ: теперь включи ноклип в Twinkhook и пройди сквозь стену. Все изменения — в консоли F9, пришли мне скрин.", "Good")
     else
         notify("🕵️ Шпион ВЫКЛ.", "Close")
     end
-    return doorsSpyOn
+    return doorsSpyState.on
 end
 
 -- 5.65: НОКЛИП 4.0 «РАЗГОН» — трюк Twinkhook (по данным Шпиона): при шаге в стену — физический
 -- разгон AssemblyLinearVelocity ~85 стади/с. Сервер проверяет позицию ~20 раз/с; за один его
 -- "взгляд" мы пролетаем 4+ стади — тонкая стена оказывается МЕЖДУ проверками. WalkSpeed не трогаем!
-local doorsNoclipOn = false
-local doorsNoclipConn = nil
-local doorsNoclipBlast = false
+-- 5.65fix: состояния ноклипа в одной таблице (лимит регистров Luau 200)
+local doorsNoclipState = { on = false, conn = nil, blast = false }
 local function setDoorsNoclip(on)
-    if on == doorsNoclipOn then return doorsNoclipOn end
-    doorsNoclipOn = on
-    if doorsNoclipConn then
-        pcall(function() doorsNoclipConn:Disconnect() end)
-        doorsNoclipConn = nil
+    if on == doorsNoclipState.on then return doorsNoclipState.on end
+    doorsNoclipState.on = on
+    if doorsNoclipState.conn then
+        pcall(function() doorsNoclipState.conn:Disconnect() end)
+        doorsNoclipState.conn = nil
     end
     if on then
-        doorsNoclipBlast = false
-        doorsNoclipConn = RunService.Heartbeat:Connect(function()
+        doorsNoclipState.blast = false
+        doorsNoclipState.conn = RunService.Heartbeat:Connect(function()
             local c = LP.Character
             if not c then return end
             local hum = c:FindFirstChildOfClass("Humanoid")
@@ -4972,9 +4968,9 @@ local function setDoorsNoclip(on)
                         pcall(function() p.CanCollide = false end)
                     end
                 end
-                doorsNoclipBlast = true
-            elseif doorsNoclipBlast then
-                doorsNoclipBlast = false
+                doorsNoclipState.blast = true
+            elseif doorsNoclipState.blast then
+                doorsNoclipState.blast = false
                 pcall(function()
                     local v = hrp.AssemblyLinearVelocity
                     hrp.AssemblyLinearVelocity = Vector3.new(0, v.Y, 0)
@@ -4988,7 +4984,7 @@ local function setDoorsNoclip(on)
         end)
         notify("👻 Ноклип 4.0 ВКЛ: просто ИДИ В СТЕНУ — сам разгонится и пронесёт сквозь (трюк Twinkhook). Осторожно: за стенами Rush, ямы и пустота!", "Good")
     else
-        if doorsNoclipBlast then
+        if doorsNoclipState.blast then
             pcall(function()
                 local c = LP.Character
                 if c then
@@ -5000,7 +4996,7 @@ local function setDoorsNoclip(on)
                 end
             end)
         end
-        doorsNoclipBlast = false
+        doorsNoclipState.blast = false
         pcall(function()
             local c = LP.Character
             if c then
@@ -5013,12 +5009,12 @@ local function setDoorsNoclip(on)
         end)
         notify("👻 Ноклип 4.0 ВЫКЛ: стены вернулись.", "Close")
     end
-    return doorsNoclipOn
+    return doorsNoclipState.on
 end
 
 local function setDoorsFpsBoost(on)
-    if on == doorsBoostOn then return end
-    doorsBoostOn = on
+    if on == doorsBoostCfg.on then return end
+    doorsBoostCfg.on = on
     doorsBoostHookExtraRoots(on) -- 5.41: ловим звуки также в SoundService/PlayerGui
     if on then
         doorsBoostBackup = {}
@@ -5089,10 +5085,10 @@ local function setDoorsFpsBoost(on)
         doorsBoostLiveConn = workspace.DescendantAdded:Connect(function(obj)
             table.insert(doorsBoostLiveQueue, obj)
         end)
-        doorsBoostWatchRun = true
-        doorsBoostCullRun = true
+        doorsBoostCfg.watchRun = true
+        doorsBoostCfg.cullRun = true
         tSpawn(function() -- 5.27: порции по 80 объектов за кадр
-            while doorsBoostOn do
+            while doorsBoostCfg.on do
                 RunService.Heartbeat:Wait()
                 local limit = math.min(#doorsBoostLiveQueue, 120) -- 5.28: порция больше
                 for _ = 1, limit do
@@ -5104,23 +5100,23 @@ local function setDoorsFpsBoost(on)
             end
         end)
         tSpawn(function()
-            while doorsBoostCullRun do
+            while doorsBoostCfg.cullRun do
                 -- 5.21/5.28: пересборка кэша раз в 3 сек (ещё злее)
                 doorsBoostCullRebuild()
                 local t0 = 0
-                while doorsBoostCullRun and t0 < 3 do
+                while doorsBoostCfg.cullRun and t0 < 3 do
                     tWait(1)
                     t0 = t0 + 1
-                    if doorsBoostCullRun then
+                    if doorsBoostCfg.cullRun then
                         doorsBoostCullTick()
                     end
                 end
             end
         end)
         tSpawn(function()
-            while doorsBoostWatchRun do
+            while doorsBoostCfg.watchRun do
                 tWait(2)
-                if doorsBoostWatchRun and doorsBoostOn then
+                if doorsBoostCfg.watchRun and doorsBoostCfg.on then
                     doorsBoostScan()
                     doorsBoostDeepScan()
                 end
@@ -5128,8 +5124,8 @@ local function setDoorsFpsBoost(on)
         end)
         notify("DOORS FPS Boost ВКЛ: лампы, тени, туман и эффекты погашены; новые комнаты чистятся мгновенно.", "Good")
     else
-        doorsBoostWatchRun = false
-        doorsBoostCullRun = false
+        doorsBoostCfg.watchRun = false
+        doorsBoostCfg.cullRun = false
         if doorsBoostLiveConn then -- 5.27
             pcall(function() doorsBoostLiveConn:Disconnect() end)
             doorsBoostLiveConn = nil
@@ -5575,7 +5571,7 @@ Developer: Vibe Code (Mistral AI)]]
         local wbc = Instance.new("UICorner"); wbc.CornerRadius = UDim.new(0, 7); wbc.Parent = boostBtn
 
         local function syncBtn()
-            if doorsBoostOn then
+            if doorsBoostCfg.on then
                 boostBtn.Text = "FPS Boost: ВКЛ"
                 boostBtn.BackgroundColor3 = COLORS.Good
                 boostBtn.TextColor3 = Color3.fromRGB(10, 30, 20)
@@ -5586,7 +5582,7 @@ Developer: Vibe Code (Mistral AI)]]
             end
         end
         boostBtn.Activated:Connect(function()
-            setDoorsFpsBoost(not doorsBoostOn)
+            setDoorsFpsBoost(not doorsBoostCfg.on)
             syncBtn()
         end)
         syncBtn()
@@ -5710,7 +5706,7 @@ Developer: Vibe Code (Mistral AI)]]
 
         -- при включённом бусте параметр применяется сразу: короткий перезапуск буста
         local function applyNow()
-            if doorsBoostOn then
+            if doorsBoostCfg.on then
                 setDoorsFpsBoost(false)
                 setDoorsFpsBoost(true)
             end
@@ -5899,14 +5895,14 @@ Developer: Vibe Code (Mistral AI)]]
         if kind == "noclip" then
             ab.Text = "ВЫКЛ"
             ab.Activated:Connect(function()
-                local on = setDoorsNoclip(not doorsNoclipOn)
+                local on = setDoorsNoclip(not doorsNoclipState.on)
                 ab.Text = on and "ВКЛ" or "ВЫКЛ"
             end)
         end
         if kind == "spy" then
             ab.Text = "ВЫКЛ"
             ab.Activated:Connect(function()
-                local on = setDoorsSpy(not doorsSpyOn)
+                local on = setDoorsSpy(not doorsSpyState.on)
                 ab.Text = on and "ВКЛ" or "ВЫКЛ"
             end)
         else
