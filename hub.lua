@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.63 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.64 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.63 BETA",
+    Version = "5.64 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.63: НОКЛИП УДАЛЁН ИЗ ХАБА (по твоему правилу «не получается — убирай»): перепробовали ВСЕ три реальных подхода — проход сквозь стену (5.60), усыпление клиентских античит-скриптов + диагностика (5.61, нашлось 0), микрорывки ~5 стади (5.62). Все три ловятся: проверка сидит НА СЕРВЕРЕ DOORS и ловит сам факт пересечения стены — с клиента её не отключить (это как выключить сигнализацию, стоя на улице). Код сохранён в истории git. Направление закрыто.\n" ..
+    llbl.Text = "• 5.64: НОВОЕ — 🕵️ ШПИОН (план «подсмотреть трюк»): Twinkhook проходит сквозь стены, но его код зашифрован. Поэтому в панели DOORS теперь есть «🕵️ Шпион»: ВКЛ — и хаб печатает в консоль F9 (тег [GLUH-ШПИОН]) КАЖДОЕ изменение персонажа. Порядок: 1) включи Шпиона, 2) запусти Twinkhook и включи ЕГО ноклип, 3) пройди сквозь стену, 4) пришли скрин консоли со строками [GLUH-ШПИОН]. По ним я увижу, что он меняет (коллизии/группы/физику/скорость) и повторю трюк в нашем хабе.\n" ..
+    "• 5.63: НОКЛИП УДАЛЁН ИЗ ХАБА (по твоему правилу «не получается — убирай»): перепробовали ВСЕ три реальных подхода — проход сквозь стену (5.60), усыпление клиентских античит-скриптов + диагностика (5.61, нашлось 0), микрорывки ~5 стади (5.62). Все три ловятся: проверка сидит НА СЕРВЕРЕ DOORS и ловит сам факт пересечения стены — с клиента её не отключить (это как выключить сигнализацию, стоя на улице). Код сохранён в истории git. Направление закрыто.\n" ..
     "• 5.62: НОКЛИП 3.0 — РЫВОК (по твоей диагностике): в консоли не нашлось ни одного клиентского античита, значит проверка скорее на сервере. Меняем принцип: стены остаются ТВЁРДЫМИ (мы никогда не входим в них), но когда идёшь в стену — хаб делает маленький рывок ~5 стади прямо сквозь неё. Маленькие рывки античит не считает телепортом (он рвёт только больше 15). Иди в стену — сам перепрыгнет. Если и рывки вернёт назад — проверка ловит пересечение стены, и тогда по правилу удаляем.\n" ..
     "• 5.61: НОКЛИП 2.0 (пробуем ещё, как ты и просил): когда включаешь Ноклип, хаб теперь ищет КЛИЕНТСКИЕ античит-скрипты (они могут как раз просить сервер вернуть тебя назад) и усыпляет их, а весь список пишет в дев-консоль (F9) с тегом [GLUH-НОКЛИП]. При выключении всё возвращается. ТЕСТ: включи Ноклип, пройди сквозь стену. Если снова вернёт назад — пришли скрин консоли F9 со строками [GLUH-НОКЛИП]: по ним я увижу, что там за скрипты, и выберу следующую цель.\n" ..
     "• 5.60: НОВОЕ — 👻 НОКЛИП (твоя идея): в панели DOORS появилась строка-тумблер «👻 Ноклип». ВКЛ — стены, двери и мебель становятся проходимыми: персонаж идёт сквозь них ОБЫЧНОЙ ходьбой (никакой скорости, никаких телепортов — античиту нечего заметить). ВЫКЛ — всё возвращается. Осторожно: за стенами ловушки (Rush, ямы, пустота). АВТОХОДЬБА удалена совсем (5.59) и не возвращается.\n" ..
@@ -4848,6 +4849,87 @@ local function doorsBoostMuteNew(obj)
 end
 
 
+-- 5.64: ШПИОН — ловим, ЧТО меняет сторонний ноклип-скрипт (Twinkhook), чтобы повторить его трюк
+local doorsSpyOn = false
+local doorsSpyConn = nil
+local doorsSpyLast = nil
+local function setDoorsSpy(on)
+    if on == doorsSpyOn then return doorsSpyOn end
+    doorsSpyOn = on
+    if doorsSpyConn then
+        pcall(function() doorsSpyConn:Disconnect() end)
+        doorsSpyConn = nil
+    end
+    if on then
+        doorsSpyLast = nil
+        pcall(function()
+            print("[GLUH-ШПИОН] ====== ШПИОН ВКЛ. Включи ноклип Twinkhook и пройди сквозь стену ======")
+            for _, rootName in ipairs({"StarterGui", "ReplicatedFirst"}) do
+                local root = game:FindFirstChild(rootName)
+                if root then
+                    for _, d in ipairs(root:GetDescendants()) do
+                        if d:IsA("LocalScript") then
+                            print("[GLUH-ШПИОН] скрипт в " .. rootName .. ": " .. d:GetFullName())
+                        end
+                    end
+                end
+            end
+        end)
+        doorsSpyConn = RunService.Heartbeat:Connect(function()
+            local c = LP.Character
+            if not c then return end
+            local hum = c:FindFirstChildOfClass("Humanoid")
+            local hrp = c:FindFirstChild("HumanoidRootPart")
+            if not hum or not hrp then return end
+            local snap = { collides = {}, cgroups = {} }
+            snap.state = tostring(hum:GetState())
+            snap.hip = string.format("%.2f", hum.HipHeight)
+            snap.plat = tostring(hum.PlatformStand)
+            snap.vel = string.format("%.1f", hrp.AssemblyLinearVelocity.Magnitude)
+            for _, p in ipairs(c:GetDescendants()) do
+                if p:IsA("BasePart") then
+                    snap.collides[p.Name] = tostring(p.CanCollide)
+                    local okG, g = pcall(function() return p.CollisionGroup end)
+                    snap.cgroups[p.Name] = okG and tostring(g) or "?"
+                end
+            end
+            if doorsSpyLast then
+                local function say(msg)
+                    print("[GLUH-ШПИОН] " .. msg)
+                end
+                if doorsSpyLast.state ~= snap.state then
+                    say("Humanoid.State: " .. doorsSpyLast.state .. "  ->  " .. snap.state)
+                end
+                if doorsSpyLast.hip ~= snap.hip then
+                    say("HipHeight: " .. doorsSpyLast.hip .. "  ->  " .. snap.hip)
+                end
+                if doorsSpyLast.plat ~= snap.plat then
+                    say("PlatformStand: " .. doorsSpyLast.plat .. "  ->  " .. snap.plat)
+                end
+                if doorsSpyLast.vel ~= snap.vel then
+                    say("Скорость HRP: " .. doorsSpyLast.vel .. "  ->  " .. snap.vel)
+                end
+                for name, v in pairs(snap.collides) do
+                    local pv = doorsSpyLast.collides[name]
+                    if pv and pv ~= v then
+                        say("CanCollide " .. name .. ": " .. pv .. "  ->  " .. v)
+                    end
+                    local pg = doorsSpyLast.cgroups[name]
+                    local ng = snap.cgroups[name]
+                    if pg and ng ~= "?" and pg ~= ng then
+                        say("CollisionGroup " .. name .. ": " .. pg .. "  ->  " .. ng)
+                    end
+                end
+            end
+            doorsSpyLast = snap
+        end)
+        notify("🕵️ Шпион ВКЛ: теперь включи ноклип в Twinkhook и пройди сквозь стену. Все изменения — в консоли F9, пришли мне скрин.", "Good")
+    else
+        notify("🕵️ Шпион ВЫКЛ.", "Close")
+    end
+    return doorsSpyOn
+end
+
 local function setDoorsFpsBoost(on)
     if on == doorsBoostOn then return end
     doorsBoostOn = on
@@ -5728,13 +5810,22 @@ Developer: Vibe Code (Mistral AI)]]
         ab.ZIndex = 903
         ab.Parent = card
         local ac = Instance.new("UICorner"); ac.CornerRadius = UDim.new(0, 8); ac.Parent = ab
-        ab.Activated:Connect(function()
-            if act then pcall(act) end
-        end)
+        if kind == "spy" then
+            ab.Text = "ВЫКЛ"
+            ab.Activated:Connect(function()
+                local on = setDoorsSpy(not doorsSpyOn)
+                ab.Text = on and "ВКЛ" or "ВЫКЛ"
+            end)
+        else
+            ab.Activated:Connect(function()
+                if act then pcall(act) end
+            end)
+        end
     end
 
     -- 5.29: ОДНА строка функции — тумблер-строка и отдельная строка настроек убраны
     addFuncRow(1, "🔥 FPS Бустер", "FPS БУСТЕР: гасит лампы и тени, туман, пост-эффекты, частицы, чистит текстуры и материалы дальних комнат, мгновенно глушит эффекты новых комнат, прячет ники и аксессуары чужих игроков, снимает лимит кадров. «Открыть» — окошко FPS с живым счётчиком и тумблером буста. ⚙ — параметры буста. «i» — это описание.", "boost", openBoosterWindow)
+    addFuncRow(2, "🕵️ Шпион", "ШПИОН — тумблер. ВКЛ: хаб записывает ВСЕ изменения персонажа (коллизии, группы коллизий, состояние физики, скорость) и печатает их в консоль F9 с тегом [GLUH-ШПИОН]. Включи шпиона, затем включи ноклип в Twinkhook и пройди сквозь стену — по строчкам я увижу его трюк и повторю его в нашем хабе.", "spy", nil)
     local head = Instance.new("TextLabel")
     head.Name = "DoorsHead"
     head.Size = UDim2.new(1, -60, 0, 26)
@@ -6442,7 +6533,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.63 BETA loaded.")
+    print("[HUB UI] ✅ 5.64 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
