@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.59 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.60 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.59 BETA",
+    Version = "5.60 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.59: АВТОХОДЬБА УДАЛЕНА ИЗ ХАБА (по твоему решению — совсем не рассматриваем): эксперименты со скоростью/дверями в DOORS закрыты по правилу «не работает — убирай». В панели подскрипта остался «🔥 FPS Бустер». Если захочешь вернуть автоходьбу (или сделать иначе) — скажи, код сохранён.\n" ..
+    llbl.Text = "• 5.60: НОВОЕ — 👻 НОКЛИП (твоя идея): в панели DOORS появилась строка-тумблер «👻 Ноклип». ВКЛ — стены, двери и мебель становятся проходимыми: персонаж идёт сквозь них ОБЫЧНОЙ ходьбой (никакой скорости, никаких телепортов — античиту нечего заметить). ВЫКЛ — всё возвращается. Осторожно: за стенами ловушки (Rush, ямы, пустота). АВТОХОДЬБА удалена совсем (5.59) и не возвращается.\n" ..
+    "• 5.59: АВТОХОДЬБА УДАЛЕНА ИЗ ХАБА (по твоему решению — совсем не рассматриваем): эксперименты со скоростью/дверями в DOORS закрыты по правилу «не работает — убирай». В панели подскрипта остался «🔥 FPS Бустер». Если захочешь вернуть автоходьбу (или сделать иначе) — скажи, код сохранён.\n" ..
     "• 5.58: КЛЮЧИ УБРАНЫ (по твоему решению): автоходьба теперь ВСЕГДА идёт прямо к двери — просто и надёжно, как в 5.51. В запертой комнате сам дойдёт до двери и будет ждать, пока возьмёшь ключ и откроешь. Никакой логики замков — меньше кода, меньше сюрпризов.\n" ..
     "• 5.57: ФИКС «идёт только к ключу»: у ключа теперь стоит не вечно — 6 секунд (пробует схватить), а дальше идёт К ДВЕРИ, даже если игра ещё считает ключ. В следующей запертой комнате — снова сперва к ключу. Если ключ не взялся сам — возьми его руками, пока он стоит у двери и ждёт.\n" ..
     "• 5.56: ВОЗВРАТ К РАБОЧЕЙ АВТОХОДЬБЕ (по твоей просьбе!): вернули движение из 5.51 — персонаж идёт прямо к цели плавными шагами со скоростью ходьбы (16), без поиска пути и запасных режимов (они тормозили и путали). Оставили полезное: запертая дверь — сперва к ключу, у ключа сам пробует схватить. Упёрся в стену/угол — выключи, обойди, включи снова.\n" ..
@@ -4843,6 +4844,41 @@ local function doorsBoostMuteNew(obj)
     end
 end
 
+-- 5.60: НОКЛИП — стены/двери/мебель проходимы, ходьба обычная (без скорости и ТП)
+local doorsNoclipOn = false
+local doorsNoclipConn = nil
+local function setDoorsNoclip(on)
+    if on == doorsNoclipOn then return doorsNoclipOn end
+    doorsNoclipOn = on
+    if doorsNoclipConn then
+        pcall(function() doorsNoclipConn:Disconnect() end)
+        doorsNoclipConn = nil
+    end
+    local ch = LP.Character
+    if on then
+        doorsNoclipConn = RunService.Heartbeat:Connect(function()
+            local c = LP.Character
+            if not c then return end
+            for _, p in ipairs(c:GetDescendants()) do
+                if p:IsA("BasePart") then
+                    pcall(function() p.CanCollide = false end)
+                end
+            end
+        end)
+        notify("👻 Ноклип ВКЛ: стены, двери и мебель проходимы. Ходьба обычная — античиту нечего заметить.", "Good")
+    else
+        if ch then
+            for _, p in ipairs(ch:GetDescendants()) do
+                if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
+                    pcall(function() p.CanCollide = true end)
+                end
+            end
+        end
+        notify("👻 Ноклип ВЫКЛ: стены вернулись.", "Close")
+    end
+    return doorsNoclipOn
+end
+
 local function setDoorsFpsBoost(on)
     if on == doorsBoostOn then return end
     doorsBoostOn = on
@@ -4989,6 +5025,7 @@ local function destroyDoorsPanel()
         doorsFpsConn = nil
     end
     setDoorsFpsBoost(false)
+    setDoorsNoclip(false) -- 5.60: выключить ноклип при закрытии панели
     if doorsBoostWin then -- 5.25: закрыть и окно бустера
         pcall(function() doorsBoostWin:Destroy() end)
         doorsBoostWin = nil
@@ -5723,13 +5760,22 @@ Developer: Vibe Code (Mistral AI)]]
         ab.ZIndex = 903
         ab.Parent = card
         local ac = Instance.new("UICorner"); ac.CornerRadius = UDim.new(0, 8); ac.Parent = ab
-        ab.Activated:Connect(function()
-            if act then pcall(act) end
-        end)
+        if kind == "noclip" then
+            ab.Text = "ВЫКЛ"
+            ab.Activated:Connect(function()
+                local on = setDoorsNoclip(not doorsNoclipOn)
+                ab.Text = on and "ВКЛ" or "ВЫКЛ"
+            end)
+        else
+            ab.Activated:Connect(function()
+                if act then pcall(act) end
+            end)
+        end
     end
 
     -- 5.29: ОДНА строка функции — тумблер-строка и отдельная строка настроек убраны
     addFuncRow(1, "🔥 FPS Бустер", "FPS БУСТЕР: гасит лампы и тени, туман, пост-эффекты, частицы, чистит текстуры и материалы дальних комнат, мгновенно глушит эффекты новых комнат, прячет ники и аксессуары чужих игроков, снимает лимит кадров. «Открыть» — окошко FPS с живым счётчиком и тумблером буста. ⚙ — параметры буста. «i» — это описание.", "boost", openBoosterWindow)
+    addFuncRow(2, "👻 Ноклип", "НОКЛИП — тумблер ВКЛ/ВЫКЛ. ВКЛ: стены, двери и мебель становятся ПРОХОДИМЫМИ — персонаж идёт сквозь них ОБЫЧНОЙ ходьбой (скорость не меняется, телепортов нет, поэтому античит не реагирует). ВЫКЛ: всё на место. Осторожно: за стенами ловушки (Rush, ямы, пустота) — не беги далеко за пределы комнат.", "noclip", nil)
     local head = Instance.new("TextLabel")
     head.Name = "DoorsHead"
     head.Size = UDim2.new(1, -60, 0, 26)
@@ -6437,7 +6483,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.59 BETA loaded.")
+    print("[HUB UI] ✅ 5.60 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
