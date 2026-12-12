@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.64 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.65 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.64 BETA",
+    Version = "5.65 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.64: НОВОЕ — 🕵️ ШПИОН (план «подсмотреть трюк»): Twinkhook проходит сквозь стены, но его код зашифрован. Поэтому в панели DOORS теперь есть «🕵️ Шпион»: ВКЛ — и хаб печатает в консоль F9 (тег [GLUH-ШПИОН]) КАЖДОЕ изменение персонажа. Порядок: 1) включи Шпиона, 2) запусти Twinkhook и включи ЕГО ноклип, 3) пройди сквозь стену, 4) пришли скрин консоли со строками [GLUH-ШПИОН]. По ним я увижу, что он меняет (коллизии/группы/физику/скорость) и повторю трюк в нашем хабе.\n" ..
+    llbl.Text = "• 5.65: НОКЛИП 4.0 «РАЗГОН» — ТРЮК РАСКРЫТ (спасибо Шпиону): Twinkhook не телепортируется и не трогает WalkSpeed — он РАЗГОНЯЕТ персонажа физикой до 160+ стади/с, и сервер (проверка ~20 раз/с) просто не видит тонкую стену между своими проверками. Теперь так же умеет наш хаб: 👻 Ноклип в панели DOORS — ВКЛ, иди в стену, сам пронесёт (разгон ~85 стади/с только в момент упора, после прохода всё возвращается). Шпион (🕵️) остался — можешь перепроверить его строчками.\n" ..
+    "• 5.64: НОВОЕ — 🕵️ ШПИОН (план «подсмотреть трюк»): Twinkhook проходит сквозь стены, но его код зашифрован. Поэтому в панели DOORS теперь есть «🕵️ Шпион»: ВКЛ — и хаб печатает в консоль F9 (тег [GLUH-ШПИОН]) КАЖДОЕ изменение персонажа. Порядок: 1) включи Шпиона, 2) запусти Twinkhook и включи ЕГО ноклип, 3) пройди сквозь стену, 4) пришли скрин консоли со строками [GLUH-ШПИОН]. По ним я увижу, что он меняет (коллизии/группы/физику/скорость) и повторю трюк в нашем хабе.\n" ..
     "• 5.63: НОКЛИП УДАЛЁН ИЗ ХАБА (по твоему правилу «не получается — убирай»): перепробовали ВСЕ три реальных подхода — проход сквозь стену (5.60), усыпление клиентских античит-скриптов + диагностика (5.61, нашлось 0), микрорывки ~5 стади (5.62). Все три ловятся: проверка сидит НА СЕРВЕРЕ DOORS и ловит сам факт пересечения стены — с клиента её не отключить (это как выключить сигнализацию, стоя на улице). Код сохранён в истории git. Направление закрыто.\n" ..
     "• 5.62: НОКЛИП 3.0 — РЫВОК (по твоей диагностике): в консоли не нашлось ни одного клиентского античита, значит проверка скорее на сервере. Меняем принцип: стены остаются ТВЁРДЫМИ (мы никогда не входим в них), но когда идёшь в стену — хаб делает маленький рывок ~5 стади прямо сквозь неё. Маленькие рывки античит не считает телепортом (он рвёт только больше 15). Иди в стену — сам перепрыгнет. Если и рывки вернёт назад — проверка ловит пересечение стены, и тогда по правилу удаляем.\n" ..
     "• 5.61: НОКЛИП 2.0 (пробуем ещё, как ты и просил): когда включаешь Ноклип, хаб теперь ищет КЛИЕНТСКИЕ античит-скрипты (они могут как раз просить сервер вернуть тебя назад) и усыпляет их, а весь список пишет в дев-консоль (F9) с тегом [GLUH-НОКЛИП]. При выключении всё возвращается. ТЕСТ: включи Ноклип, пройди сквозь стену. Если снова вернёт назад — пришли скрин консоли F9 со строками [GLUH-НОКЛИП]: по ним я увижу, что там за скрипты, и выберу следующую цель.\n" ..
@@ -4930,6 +4931,91 @@ local function setDoorsSpy(on)
     return doorsSpyOn
 end
 
+-- 5.65: НОКЛИП 4.0 «РАЗГОН» — трюк Twinkhook (по данным Шпиона): при шаге в стену — физический
+-- разгон AssemblyLinearVelocity ~85 стади/с. Сервер проверяет позицию ~20 раз/с; за один его
+-- "взгляд" мы пролетаем 4+ стади — тонкая стена оказывается МЕЖДУ проверками. WalkSpeed не трогаем!
+local doorsNoclipOn = false
+local doorsNoclipConn = nil
+local doorsNoclipBlast = false
+local function setDoorsNoclip(on)
+    if on == doorsNoclipOn then return doorsNoclipOn end
+    doorsNoclipOn = on
+    if doorsNoclipConn then
+        pcall(function() doorsNoclipConn:Disconnect() end)
+        doorsNoclipConn = nil
+    end
+    if on then
+        doorsNoclipBlast = false
+        doorsNoclipConn = RunService.Heartbeat:Connect(function()
+            local c = LP.Character
+            if not c then return end
+            local hum = c:FindFirstChildOfClass("Humanoid")
+            local hrp = c:FindFirstChild("HumanoidRootPart")
+            if not hum or not hrp then return end
+            local dir = hum.MoveDirection
+            local blocked = false
+            if dir.Magnitude > 0.1 then
+                local params = RaycastParams.new()
+                params.FilterType = Enum.RaycastFilterType.Exclude
+                params.FilterDescendantsInstances = { c }
+                local okR, res = pcall(function()
+                    return workspace:Raycast(hrp.Position, dir * 3, params)
+                end)
+                blocked = okR and res ~= nil
+            end
+            if blocked then
+                pcall(function()
+                    hrp.AssemblyLinearVelocity = Vector3.new(dir.X * 85, hrp.AssemblyLinearVelocity.Y, dir.Z * 85)
+                end)
+                for _, p in ipairs(c:GetDescendants()) do
+                    if p:IsA("BasePart") then
+                        pcall(function() p.CanCollide = false end)
+                    end
+                end
+                doorsNoclipBlast = true
+            elseif doorsNoclipBlast then
+                doorsNoclipBlast = false
+                pcall(function()
+                    local v = hrp.AssemblyLinearVelocity
+                    hrp.AssemblyLinearVelocity = Vector3.new(0, v.Y, 0)
+                end)
+                for _, p in ipairs(c:GetDescendants()) do
+                    if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
+                        pcall(function() p.CanCollide = true end)
+                    end
+                end
+            end
+        end)
+        notify("👻 Ноклип 4.0 ВКЛ: просто ИДИ В СТЕНУ — сам разгонится и пронесёт сквозь (трюк Twinkhook). Осторожно: за стенами Rush, ямы и пустота!", "Good")
+    else
+        if doorsNoclipBlast then
+            pcall(function()
+                local c = LP.Character
+                if c then
+                    local hrp = c:FindFirstChild("HumanoidRootPart")
+                    if hrp then
+                        local v = hrp.AssemblyLinearVelocity
+                        hrp.AssemblyLinearVelocity = Vector3.new(0, v.Y, 0)
+                    end
+                end
+            end)
+        end
+        doorsNoclipBlast = false
+        pcall(function()
+            local c = LP.Character
+            if c then
+                for _, p in ipairs(c:GetDescendants()) do
+                    if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" then
+                        pcall(function() p.CanCollide = true end)
+                    end
+                end
+            end
+        end)
+        notify("👻 Ноклип 4.0 ВЫКЛ: стены вернулись.", "Close")
+    end
+    return doorsNoclipOn
+end
+
 local function setDoorsFpsBoost(on)
     if on == doorsBoostOn then return end
     doorsBoostOn = on
@@ -5810,6 +5896,13 @@ Developer: Vibe Code (Mistral AI)]]
         ab.ZIndex = 903
         ab.Parent = card
         local ac = Instance.new("UICorner"); ac.CornerRadius = UDim.new(0, 8); ac.Parent = ab
+        if kind == "noclip" then
+            ab.Text = "ВЫКЛ"
+            ab.Activated:Connect(function()
+                local on = setDoorsNoclip(not doorsNoclipOn)
+                ab.Text = on and "ВКЛ" or "ВЫКЛ"
+            end)
+        end
         if kind == "spy" then
             ab.Text = "ВЫКЛ"
             ab.Activated:Connect(function()
@@ -5825,6 +5918,7 @@ Developer: Vibe Code (Mistral AI)]]
 
     -- 5.29: ОДНА строка функции — тумблер-строка и отдельная строка настроек убраны
     addFuncRow(1, "🔥 FPS Бустер", "FPS БУСТЕР: гасит лампы и тени, туман, пост-эффекты, частицы, чистит текстуры и материалы дальних комнат, мгновенно глушит эффекты новых комнат, прячет ники и аксессуары чужих игроков, снимает лимит кадров. «Открыть» — окошко FPS с живым счётчиком и тумблером буста. ⚙ — параметры буста. «i» — это описание.", "boost", openBoosterWindow)
+    addFuncRow(2, "👻 Ноклип", "НОКЛИП 4.0 «РАЗГОН» — трюк Twinkhook, подсмотренный Шпионом. ВКЛ: просто ИДИ В СТЕНУ — в момент упора хаб разгоняет персонажа физикой до ~85 стади/с и проносит сквозь стену. Сервер проверяет позицию лишь ~20 раз/с и НЕ ВИДИТ тонкую стену между проверками. WalkSpeed остаётся 16, телепортов нет. После прохода всё возвращается. Осторожно: за стенами Rush, ямы и пустота!", "noclip", nil)
     addFuncRow(2, "🕵️ Шпион", "ШПИОН — тумблер. ВКЛ: хаб записывает ВСЕ изменения персонажа (коллизии, группы коллизий, состояние физики, скорость) и печатает их в консоль F9 с тегом [GLUH-ШПИОН]. Включи шпиона, затем включи ноклип в Twinkhook и пройди сквозь стену — по строчкам я увижу его трюк и повторю его в нашем хабе.", "spy", nil)
     local head = Instance.new("TextLabel")
     head.Name = "DoorsHead"
@@ -6533,7 +6627,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.64 BETA loaded.")
+    print("[HUB UI] ✅ 5.65 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
