@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.62 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.63 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.62 BETA",
+    Version = "5.63 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.62: НОКЛИП 3.0 — РЫВОК (по твоей диагностике): в консоли не нашлось ни одного клиентского античита, значит проверка скорее на сервере. Меняем принцип: стены остаются ТВЁРДЫМИ (мы никогда не входим в них), но когда идёшь в стену — хаб делает маленький рывок ~5 стади прямо сквозь неё. Маленькие рывки античит не считает телепортом (он рвёт только больше 15). Иди в стену — сам перепрыгнет. Если и рывки вернёт назад — проверка ловит пересечение стены, и тогда по правилу удаляем.\n" ..
+    llbl.Text = "• 5.63: НОКЛИП УДАЛЁН ИЗ ХАБА (по твоему правилу «не получается — убирай»): перепробовали ВСЕ три реальных подхода — проход сквозь стену (5.60), усыпление клиентских античит-скриптов + диагностика (5.61, нашлось 0), микрорывки ~5 стади (5.62). Все три ловятся: проверка сидит НА СЕРВЕРЕ DOORS и ловит сам факт пересечения стены — с клиента её не отключить (это как выключить сигнализацию, стоя на улице). Код сохранён в истории git. Направление закрыто.\n" ..
+    "• 5.62: НОКЛИП 3.0 — РЫВОК (по твоей диагностике): в консоли не нашлось ни одного клиентского античита, значит проверка скорее на сервере. Меняем принцип: стены остаются ТВЁРДЫМИ (мы никогда не входим в них), но когда идёшь в стену — хаб делает маленький рывок ~5 стади прямо сквозь неё. Маленькие рывки античит не считает телепортом (он рвёт только больше 15). Иди в стену — сам перепрыгнет. Если и рывки вернёт назад — проверка ловит пересечение стены, и тогда по правилу удаляем.\n" ..
     "• 5.61: НОКЛИП 2.0 (пробуем ещё, как ты и просил): когда включаешь Ноклип, хаб теперь ищет КЛИЕНТСКИЕ античит-скрипты (они могут как раз просить сервер вернуть тебя назад) и усыпляет их, а весь список пишет в дев-консоль (F9) с тегом [GLUH-НОКЛИП]. При выключении всё возвращается. ТЕСТ: включи Ноклип, пройди сквозь стену. Если снова вернёт назад — пришли скрин консоли F9 со строками [GLUH-НОКЛИП]: по ним я увижу, что там за скрипты, и выберу следующую цель.\n" ..
     "• 5.60: НОВОЕ — 👻 НОКЛИП (твоя идея): в панели DOORS появилась строка-тумблер «👻 Ноклип». ВКЛ — стены, двери и мебель становятся проходимыми: персонаж идёт сквозь них ОБЫЧНОЙ ходьбой (никакой скорости, никаких телепортов — античиту нечего заметить). ВЫКЛ — всё возвращается. Осторожно: за стенами ловушки (Rush, ямы, пустота). АВТОХОДЬБА удалена совсем (5.59) и не возвращается.\n" ..
     "• 5.59: АВТОХОДЬБА УДАЛЕНА ИЗ ХАБА (по твоему решению — совсем не рассматриваем): эксперименты со скоростью/дверями в DOORS закрыты по правилу «не работает — убирай». В панели подскрипта остался «🔥 FPS Бустер». Если захочешь вернуть автоходьбу (или сделать иначе) — скажи, код сохранён.\n" ..
@@ -4846,85 +4847,6 @@ local function doorsBoostMuteNew(obj)
     end
 end
 
--- 5.60: НОКЛИП — стены/двери/мебель проходимы, ходьба обычная (без скорости и ТП)
-local doorsNoclipOn = false
-local doorsNoclipConn = nil
--- 5.61: НОКЛИП 2.0 — ищем и усыпляем КЛИЕНТСКИЕ античит-скрипты (они могут просить сервер вернуть назад)
-local doorsACMutedList = {}
-local doorsLastHop = 0 -- 5.62: троттлинг рывка
-local function doorsNoclipScanAC()
-    local cnt = 0
-    local root = LP:FindFirstChildOfClass("PlayerScripts")
-    if root then
-        for _, d in ipairs(root:GetDescendants()) do
-            if d:IsA("LocalScript") then
-                local nm = string.lower(d.Name)
-                if string.find(nm, "anti", 1, true) or string.find(nm, "cheat", 1, true)
-                    or string.find(nm, "valid", 1, true) or string.find(nm, "watch", 1, true)
-                    or string.find(nm, "detect", 1, true) then
-                    pcall(function()
-                        table.insert(doorsACMutedList, d)
-                        d.Disabled = true
-                    end)
-                    cnt = cnt + 1
-                    print("[GLUH-НОКЛИП] усыплён клиентский скрипт: " .. d:GetFullName())
-                end
-            end
-        end
-        print("[GLUH-НОКЛИП] всего LocalScripts в PlayerScripts: " .. tostring(#root:GetDescendants()))
-        for _, d in ipairs(root:GetChildren()) do
-            print("[GLUH-НОКЛИП] корень PlayerScripts: " .. d.Name .. " (" .. d.ClassName .. ")")
-        end
-    end
-    return cnt
-end
-
-local function setDoorsNoclip(on)
-    if on == doorsNoclipOn then return doorsNoclipOn end
-    doorsNoclipOn = on
-    if doorsNoclipConn then
-        pcall(function() doorsNoclipConn:Disconnect() end)
-        doorsNoclipConn = nil
-    end
-    if on then
-        -- 5.62: НОКЛИП 3.0 — стены остаются твёрдыми, но при шаге в стену делаем МАЛЕНЬКИЙ рывок (~5 стади)
-        doorsNoclipConn = RunService.Heartbeat:Connect(function()
-            local c = LP.Character
-            if not c then return end
-            local hum = c:FindFirstChildOfClass("Humanoid")
-            local hrp = c:FindFirstChild("HumanoidRootPart")
-            if not hum or not hrp then return end
-            if hum.MoveDirection.Magnitude < 0.1 then return end
-            if tick() - doorsLastHop < 0.35 then return end
-            local params = RaycastParams.new()
-            params.FilterType = Enum.RaycastFilterType.Exclude
-            params.FilterDescendantsInstances = { c }
-            local okR, res = pcall(function()
-                return workspace:Raycast(hrp.Position, hum.MoveDirection * 3, params)
-            end)
-            if okR and res then
-                doorsLastHop = tick()
-                pcall(function()
-                    hrp.CFrame = hrp.CFrame + hum.MoveDirection * (res.Distance + 2.5)
-                end)
-            end
-        end)
-        local acFound = 0
-        pcall(function() acFound = doorsNoclipScanAC() end)
-        if acFound > 0 then
-            notify("👻 Ноклип 3.0 ВКЛ: рывки сквозь стены — просто ИДИ В СТЕНУ, сам перепрыгнет. Усыплено античит-скриптов: " .. acFound .. ".", "Good")
-        else
-            notify("👻 Ноклип 3.0 ВКЛ: рывки сквозь стены — просто ИДИ В СТЕНУ, сам перепрыгнет (рывки маленькие, античит их не видит).", "Good")
-        end
-    else
-        for _, dsc in ipairs(doorsACMutedList) do
-            pcall(function() dsc.Disabled = false end)
-        end
-        doorsACMutedList = {}
-        notify("👻 Ноклип ВЫКЛ: стены вернулись.", "Close")
-    end
-    return doorsNoclipOn
-end
 
 local function setDoorsFpsBoost(on)
     if on == doorsBoostOn then return end
@@ -5072,7 +4994,6 @@ local function destroyDoorsPanel()
         doorsFpsConn = nil
     end
     setDoorsFpsBoost(false)
-    setDoorsNoclip(false) -- 5.60: выключить ноклип при закрытии панели
     if doorsBoostWin then -- 5.25: закрыть и окно бустера
         pcall(function() doorsBoostWin:Destroy() end)
         doorsBoostWin = nil
@@ -5807,22 +5728,13 @@ Developer: Vibe Code (Mistral AI)]]
         ab.ZIndex = 903
         ab.Parent = card
         local ac = Instance.new("UICorner"); ac.CornerRadius = UDim.new(0, 8); ac.Parent = ab
-        if kind == "noclip" then
-            ab.Text = "ВЫКЛ"
-            ab.Activated:Connect(function()
-                local on = setDoorsNoclip(not doorsNoclipOn)
-                ab.Text = on and "ВКЛ" or "ВЫКЛ"
-            end)
-        else
-            ab.Activated:Connect(function()
-                if act then pcall(act) end
-            end)
-        end
+        ab.Activated:Connect(function()
+            if act then pcall(act) end
+        end)
     end
 
     -- 5.29: ОДНА строка функции — тумблер-строка и отдельная строка настроек убраны
     addFuncRow(1, "🔥 FPS Бустер", "FPS БУСТЕР: гасит лампы и тени, туман, пост-эффекты, частицы, чистит текстуры и материалы дальних комнат, мгновенно глушит эффекты новых комнат, прячет ники и аксессуары чужих игроков, снимает лимит кадров. «Открыть» — окошко FPS с живым счётчиком и тумблером буста. ⚙ — параметры буста. «i» — это описание.", "boost", openBoosterWindow)
-    addFuncRow(2, "👻 Ноклип", "НОКЛИП — тумблер ВКЛ/ВЫКЛ. ВКЛ: стены, двери и мебель становятся ПРОХОДИМЫМИ — персонаж идёт сквозь них ОБЫЧНОЙ ходьбой (скорость не меняется, телепортов нет, поэтому античит не реагирует). ВЫКЛ: всё на место. Осторожно: за стенами ловушки (Rush, ямы, пустота) — не беги далеко за пределы комнат.", "noclip", nil)
     local head = Instance.new("TextLabel")
     head.Name = "DoorsHead"
     head.Size = UDim2.new(1, -60, 0, 26)
@@ -6530,7 +6442,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.62 BETA loaded.")
+    print("[HUB UI] ✅ 5.63 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
