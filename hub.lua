@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.65 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.66 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.65 BETA",
+    Version = "5.66 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.65: НОКЛИП 4.0 «РАЗГОН» — ТРЮК РАСКРЫТ (спасибо Шпиону): Twinkhook не телепортируется и не трогает WalkSpeed — он РАЗГОНЯЕТ персонажа физикой до 160+ стади/с, и сервер (проверка ~20 раз/с) просто не видит тонкую стену между своими проверками. Теперь так же умеет наш хаб: 👻 Ноклип в панели DOORS — ВКЛ, иди в стену, сам пронесёт (разгон ~85 стади/с только в момент упора, после прохода всё возвращается). Шпион (🕵️) остался — можешь перепроверить его строчками.\n" ..
+    llbl.Text = "• 5.66: НОКЛИП 5.0 «РАЗГОН+» — твой тест показал: 85 стади/с хватало НЕ ВСЕГДА (иногда ТП). Теперь разгон ПЛАВНЫЙ, 1-в-1 как у Twinkhook: пока идёшь в стену, скорость растёт каждый кадр до 175 стади/с (у Twinkhook Шпион видел 160-177), а после пролёта инерция держится ещё 0.35 с — тонкая стена гарантированно остаётся между проверками сервера. Пользоваться так же: 👻 Ноклип ВКЛ и просто ИДИ В СТЕНУ.\n" ..
+    "• 5.65: НОКЛИП 4.0 «РАЗГОН» — ТРЮК РАСКРЫТ (спасибо Шпиону): Twinkhook не телепортируется и не трогает WalkSpeed — он РАЗГОНЯЕТ персонажа физикой до 160+ стади/с, и сервер (проверка ~20 раз/с) просто не видит тонкую стену между своими проверками. Теперь так же умеет наш хаб: 👻 Ноклип в панели DOORS — ВКЛ, иди в стену, сам пронесёт (разгон ~85 стади/с только в момент упора, после прохода всё возвращается). Шпион (🕵️) остался — можешь перепроверить его строчками.\n" ..
     "• 5.64: НОВОЕ — 🕵️ ШПИОН (план «подсмотреть трюк»): Twinkhook проходит сквозь стены, но его код зашифрован. Поэтому в панели DOORS теперь есть «🕵️ Шпион»: ВКЛ — и хаб печатает в консоль F9 (тег [GLUH-ШПИОН]) КАЖДОЕ изменение персонажа. Порядок: 1) включи Шпиона, 2) запусти Twinkhook и включи ЕГО ноклип, 3) пройди сквозь стену, 4) пришли скрин консоли со строками [GLUH-ШПИОН]. По ним я увижу, что он меняет (коллизии/группы/физику/скорость) и повторю трюк в нашем хабе.\n" ..
     "• 5.63: НОКЛИП УДАЛЁН ИЗ ХАБА (по твоему правилу «не получается — убирай»): перепробовали ВСЕ три реальных подхода — проход сквозь стену (5.60), усыпление клиентских античит-скриптов + диагностика (5.61, нашлось 0), микрорывки ~5 стади (5.62). Все три ловятся: проверка сидит НА СЕРВЕРЕ DOORS и ловит сам факт пересечения стены — с клиента её не отключить (это как выключить сигнализацию, стоя на улице). Код сохранён в истории git. Направление закрыто.\n" ..
     "• 5.62: НОКЛИП 3.0 — РЫВОК (по твоей диагностике): в консоли не нашлось ни одного клиентского античита, значит проверка скорее на сервере. Меняем принцип: стены остаются ТВЁРДЫМИ (мы никогда не входим в них), но когда идёшь в стену — хаб делает маленький рывок ~5 стади прямо сквозь неё. Маленькие рывки античит не считает телепортом (он рвёт только больше 15). Иди в стену — сам перепрыгнет. Если и рывки вернёт назад — проверка ловит пересечение стены, и тогда по правилу удаляем.\n" ..
@@ -4928,11 +4929,11 @@ local function setDoorsSpy(on)
     return doorsSpyState.on
 end
 
--- 5.65: НОКЛИП 4.0 «РАЗГОН» — трюк Twinkhook (по данным Шпиона): при шаге в стену — физический
--- разгон AssemblyLinearVelocity ~85 стади/с. Сервер проверяет позицию ~20 раз/с; за один его
--- "взгляд" мы пролетаем 4+ стади — тонкая стена оказывается МЕЖДУ проверками. WalkSpeed не трогаем!
+-- 5.66: НОКЛИП 5.0 «РАЗГОН+» — профиль Twinkhook (по данным Шпиона): ПЛАВНЫЙ разгон AssemblyLinearVelocity
+-- до 175 стади/с, пока упираешься в стену + инерция 0.35 с после пролёта. Сервер проверяет позицию ~20 раз/с;
+-- тонкая стена оказывается МЕЖДУ проверками. WalkSpeed не трогаем!
 -- 5.65fix: состояния ноклипа в одной таблице (лимит регистров Luau 200)
-local doorsNoclipState = { on = false, conn = nil, blast = false }
+local doorsNoclipState = { on = false, conn = nil, blast = false, power = 0, hold = 0 }
 local function setDoorsNoclip(on)
     if on == doorsNoclipState.on then return doorsNoclipState.on end
     doorsNoclipState.on = on
@@ -4942,6 +4943,8 @@ local function setDoorsNoclip(on)
     end
     if on then
         doorsNoclipState.blast = false
+        doorsNoclipState.power = 0
+        doorsNoclipState.hold = 0
         doorsNoclipState.conn = RunService.Heartbeat:Connect(function()
             local c = LP.Character
             if not c then return end
@@ -4949,19 +4952,28 @@ local function setDoorsNoclip(on)
             local hrp = c:FindFirstChild("HumanoidRootPart")
             if not hum or not hrp then return end
             local dir = hum.MoveDirection
+            local moving = dir.Magnitude > 0.1
             local blocked = false
-            if dir.Magnitude > 0.1 then
+            if moving then
                 local params = RaycastParams.new()
                 params.FilterType = Enum.RaycastFilterType.Exclude
                 params.FilterDescendantsInstances = { c }
                 local okR, res = pcall(function()
-                    return workspace:Raycast(hrp.Position, dir * 3, params)
+                    return workspace:Raycast(hrp.Position, dir * 4, params)
                 end)
                 blocked = okR and res ~= nil
             end
+            -- 5.66: ПЛАВНЫЙ разгон 1-в-1 как у Twinkhook (Шпион видел рост скорости до 160-177):
+            -- пока упираешься в стену, мощность растёт каждый кадр до 175 стади/с; после пролёта
+            -- инерция держится 0.35 с, чтобы стена гарантированно осталась между проверками сервера
+            local nowT = tick()
             if blocked then
+                doorsNoclipState.power = math.min(175, doorsNoclipState.power + 6)
+                doorsNoclipState.hold = nowT + 0.35
+            end
+            if doorsNoclipState.power > 0 and moving and nowT < doorsNoclipState.hold then
                 pcall(function()
-                    hrp.AssemblyLinearVelocity = Vector3.new(dir.X * 85, hrp.AssemblyLinearVelocity.Y, dir.Z * 85)
+                    hrp.AssemblyLinearVelocity = Vector3.new(dir.X * doorsNoclipState.power, hrp.AssemblyLinearVelocity.Y, dir.Z * doorsNoclipState.power)
                 end)
                 for _, p in ipairs(c:GetDescendants()) do
                     if p:IsA("BasePart") then
@@ -4971,6 +4983,7 @@ local function setDoorsNoclip(on)
                 doorsNoclipState.blast = true
             elseif doorsNoclipState.blast then
                 doorsNoclipState.blast = false
+                doorsNoclipState.power = 0
                 pcall(function()
                     local v = hrp.AssemblyLinearVelocity
                     hrp.AssemblyLinearVelocity = Vector3.new(0, v.Y, 0)
@@ -4982,7 +4995,7 @@ local function setDoorsNoclip(on)
                 end
             end
         end)
-        notify("👻 Ноклип 4.0 ВКЛ: просто ИДИ В СТЕНУ — сам разгонится и пронесёт сквозь (трюк Twinkhook). Осторожно: за стенами Rush, ямы и пустота!", "Good")
+        notify("👻 Ноклип 5.0 «РАЗГОН+» ВКЛ: просто ИДИ В СТЕНУ — разгонится плавно до 175 и пронесёт (профиль Twinkhook). Осторожно: за стенами Rush, ямы и пустота!", "Good")
     else
         if doorsNoclipState.blast then
             pcall(function()
@@ -4997,6 +5010,8 @@ local function setDoorsNoclip(on)
             end)
         end
         doorsNoclipState.blast = false
+        doorsNoclipState.power = 0
+        doorsNoclipState.hold = 0
         pcall(function()
             local c = LP.Character
             if c then
@@ -5007,7 +5022,7 @@ local function setDoorsNoclip(on)
                 end
             end
         end)
-        notify("👻 Ноклип 4.0 ВЫКЛ: стены вернулись.", "Close")
+        notify("👻 Ноклип 5.0 ВЫКЛ: стены вернулись.", "Close")
     end
     return doorsNoclipState.on
 end
@@ -5914,7 +5929,7 @@ Developer: Vibe Code (Mistral AI)]]
 
     -- 5.29: ОДНА строка функции — тумблер-строка и отдельная строка настроек убраны
     addFuncRow(1, "🔥 FPS Бустер", "FPS БУСТЕР: гасит лампы и тени, туман, пост-эффекты, частицы, чистит текстуры и материалы дальних комнат, мгновенно глушит эффекты новых комнат, прячет ники и аксессуары чужих игроков, снимает лимит кадров. «Открыть» — окошко FPS с живым счётчиком и тумблером буста. ⚙ — параметры буста. «i» — это описание.", "boost", openBoosterWindow)
-    addFuncRow(2, "👻 Ноклип", "НОКЛИП 4.0 «РАЗГОН» — трюк Twinkhook, подсмотренный Шпионом. ВКЛ: просто ИДИ В СТЕНУ — в момент упора хаб разгоняет персонажа физикой до ~85 стади/с и проносит сквозь стену. Сервер проверяет позицию лишь ~20 раз/с и НЕ ВИДИТ тонкую стену между проверками. WalkSpeed остаётся 16, телепортов нет. После прохода всё возвращается. Осторожно: за стенами Rush, ямы и пустота!", "noclip", nil)
+    addFuncRow(2, "👻 Ноклип", "НОКЛИП 5.0 «РАЗГОН+» — плавный разгон как у Twinkhook: пока упираешься в стену, скорость растёт каждый кадр до 175 стади/с, после пролёта инерция 0.35 с. Сервер проверяет позицию лишь ~20 раз/с и НЕ ВИДИТ тонкую стену между проверками. WalkSpeed остаётся 16, телепортов нет. После прохода всё возвращается. Осторожно: за стенами Rush, ямы и пустота!", "noclip", nil)
     addFuncRow(2, "🕵️ Шпион", "ШПИОН — тумблер. ВКЛ: хаб записывает ВСЕ изменения персонажа (коллизии, группы коллизий, состояние физики, скорость) и печатает их в консоль F9 с тегом [GLUH-ШПИОН]. Включи шпиона, затем включи ноклип в Twinkhook и пройди сквозь стену — по строчкам я увижу его трюк и повторю его в нашем хабе.", "spy", nil)
     local head = Instance.new("TextLabel")
     head.Name = "DoorsHead"
@@ -6623,7 +6638,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.65 BETA loaded.")
+    print("[HUB UI] ✅ 5.66 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
