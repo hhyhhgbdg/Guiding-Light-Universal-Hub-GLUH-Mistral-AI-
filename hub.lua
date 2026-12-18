@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.71 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.72 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.71 BETA",
+    Version = "5.72 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,9 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.71: НОКЛИП 9.0 «ФИНАЛ» — ПОСЛЕДНЯЯ ПОПЫТКА: собрал всё, что реально работало, в один режим: группы коллизий «None» (давало ~20% проходов) + мгновенный рывок 85 (иногда проходил) + МЕЛКИЙ подтягивающий дрейф ТОЛЬКО в момент упора в стену (не постоянный — провалиться нельзя). Просто иди в стену; если не пропустило с первого раза — отойди и зайди снова. Если и это не выйдет — ноклип уходит из хаба по твоему правилу.\n" ..
+    llbl.Text = "• 5.72: НОКЛИП И ШПИОН УДАЛЕНЫ ИЗ ХАБА ПОЛНОСТЬЮ (по твоему решению): 11 попыток (5.60–5.71), лучший результат ~20% проходов у 5.68 «ПРИЗРАК», античит DOORS оказался сильнее — эпопея закрыта НАВСЕГДА, мёртвых остатков в коде нет.\n" ..
+    "• 5.72: НОВОЕ — 🤖 АВТОСБОР (автоинтеракт): тумблер в панели DOORS. ВКЛ — когда рядом предмет, который можно подобрать (ProximityPrompt в радиусе ~12 стади), скрипт сам его активирует (в т.ч. промпты в Attachment'ах); ВЫКЛ — всё вручную. Двери/предметы подбираются сами, тебе нужно только ходить по комнатам.\n" ..
+    "• 5.71: НОКЛИП 9.0 «ФИНАЛ» — ПОСЛЕДНЯЯ ПОПЫТКА: собрал всё, что реально работало, в один режим: группы коллизий «None» (давало ~20% проходов) + мгновенный рывок 85 (иногда проходил) + МЕЛКИЙ подтягивающий дрейф ТОЛЬКО в момент упора в стену (не постоянный — провалиться нельзя). Просто иди в стену; если не пропустило с первого раза — отойди и зайди снова. Если и это не выйдет — ноклип уходит из хаба по твоему правилу.\n" ..
     "• 5.70: НОКЛИП 8.1 — фикс проваливания: 1) коллизии частей больше НЕ отключаем — пол твёрдый, сквозь стены проводит группа коллизий «None»; 2) дрейф по ПОЛНОМУ вектору камеры — куда смотришь, туда и несёт, вверх/вниз регулируй наклоном камеры; 3) гравитация гасится каждый кадр — не падаешь. Осторожно: Rush и пустота!\n" ..
     "• 5.69: НОКЛИП 8.0 «МАНИПУЛЯЦИЯ» — ты подсказал главное: в Twinkhook это функция АНТИЧИТ-МАНИПУЛЯЦИЯ — скрипт САМ МЕДЛЕННО двигает игрока в направлении КАМЕРЫ сквозь стену (никаких рывков и разгонов!). Теперь так же: 👻 Ноклип ВКЛ → КУДА СМОТРИШЬ, ТУДА И НЕСЁТ (медленно, ~9 стади/с, сквозь стены) + группы коллизий «None» держатся всё время. Остановить — ВЫКЛ тумблер. Осторожно: Rush, ямы и пустота!\n" ..
     "• 5.68: НОКЛИП 7.0 «ПРИЗРАК» — ПОСЛЕДНЯЯ ПОПЫТКА. Твой тест: постоянные 160 = ТП, как у спидхака. В данных Шпиона оставался один неиспользованный след Twinkhook: он меняет ГРУППЫ КОЛЛИЗИЙ частей персонажа (Handle: Default → None, CanCollide деталей → false). Теперь делаем ровно это + рывок 85 (вариант, который иногда проходил). Если и это ТП-шит — ноклип удаляю из хаба совсем, по твоему правилу.\n" ..
@@ -4854,185 +4856,60 @@ local function doorsBoostMuteNew(obj)
 end
 
 
--- 5.64: ШПИОН — ловим, ЧТО меняет сторонний ноклип-скрипт (Twinkhook), чтобы повторить его трюк
--- 5.65fix: состояния шпиона в одной таблице (лимит регистров Luau 200)
-local doorsSpyState = { on = false, conn = nil, last = nil }
-local function setDoorsSpy(on)
-    if on == doorsSpyState.on then return doorsSpyState.on end
-    doorsSpyState.on = on
-    if doorsSpyState.conn then
-        pcall(function() doorsSpyState.conn:Disconnect() end)
-        doorsSpyState.conn = nil
+-- 5.72: АВТОСБОР (автоинтеракт) — когда рядом предмет, который можно подобрать
+-- (ProximityPrompt в радиусе ~12 стади), скрипт сам его активирует. Ноклип и Шпион
+-- удалены из хаба полностью (5.72, по решению пользователя).
+-- 5.72fix: состояние автосбора в одной таблице (лимит регистров Luau 200)
+local doorsAutoGrabState = { on = false, conn = nil, last = 0, cool = {} }
+local function setDoorsAutoGrab(on)
+    if on == doorsAutoGrabState.on then return doorsAutoGrabState.on end
+    doorsAutoGrabState.on = on
+    if doorsAutoGrabState.conn then
+        pcall(function() doorsAutoGrabState.conn:Disconnect() end)
+        doorsAutoGrabState.conn = nil
     end
     if on then
-        doorsSpyState.last = nil
-        pcall(function()
-            print("[GLUH-ШПИОН] ====== ШПИОН ВКЛ. Включи ноклип Twinkhook и пройди сквозь стену ======")
-            for _, rootName in ipairs({"StarterGui", "ReplicatedFirst"}) do
-                local root = game:FindFirstChild(rootName)
-                if root then
-                    for _, d in ipairs(root:GetDescendants()) do
-                        if d:IsA("LocalScript") then
-                            print("[GLUH-ШПИОН] скрипт в " .. rootName .. ": " .. d:GetFullName())
-                        end
-                    end
-                end
-            end
-        end)
-        doorsSpyState.conn = RunService.Heartbeat:Connect(function()
+        doorsAutoGrabState.last = 0
+        doorsAutoGrabState.cool = {}
+        doorsAutoGrabState.conn = RunService.Heartbeat:Connect(function()
+            if tick() - doorsAutoGrabState.last < 0.25 then return end
             local c = LP.Character
             if not c then return end
-            local hum = c:FindFirstChildOfClass("Humanoid")
             local hrp = c:FindFirstChild("HumanoidRootPart")
-            if not hum or not hrp then return end
-            local snap = { collides = {}, cgroups = {} }
-            snap.state = tostring(hum:GetState())
-            snap.hip = string.format("%.2f", hum.HipHeight)
-            snap.plat = tostring(hum.PlatformStand)
-            snap.vel = string.format("%.1f", hrp.AssemblyLinearVelocity.Magnitude)
-            for _, p in ipairs(c:GetDescendants()) do
-                if p:IsA("BasePart") then
-                    snap.collides[p.Name] = tostring(p.CanCollide)
-                    local okG, g = pcall(function() return p.CollisionGroup end)
-                    snap.cgroups[p.Name] = okG and tostring(g) or "?"
-                end
-            end
-            if doorsSpyState.last then
-                local function say(msg)
-                    print("[GLUH-ШПИОН] " .. msg)
-                end
-                if doorsSpyState.last.state ~= snap.state then
-                    say("Humanoid.State: " .. doorsSpyState.last.state .. "  ->  " .. snap.state)
-                end
-                if doorsSpyState.last.hip ~= snap.hip then
-                    say("HipHeight: " .. doorsSpyState.last.hip .. "  ->  " .. snap.hip)
-                end
-                if doorsSpyState.last.plat ~= snap.plat then
-                    say("PlatformStand: " .. doorsSpyState.last.plat .. "  ->  " .. snap.plat)
-                end
-                if doorsSpyState.last.vel ~= snap.vel then
-                    say("Скорость HRP: " .. doorsSpyState.last.vel .. "  ->  " .. snap.vel)
-                end
-                for name, v in pairs(snap.collides) do
-                    local pv = doorsSpyState.last.collides[name]
-                    if pv and pv ~= v then
-                        say("CanCollide " .. name .. ": " .. pv .. "  ->  " .. v)
-                    end
-                    local pg = doorsSpyState.last.cgroups[name]
-                    local ng = snap.cgroups[name]
-                    if pg and ng ~= "?" and pg ~= ng then
-                        say("CollisionGroup " .. name .. ": " .. pg .. "  ->  " .. ng)
-                    end
-                end
-            end
-            doorsSpyState.last = snap
-        end)
-        notify("🕵️ Шпион ВКЛ: теперь включи ноклип в Twinkhook и пройди сквозь стену. Все изменения — в консоли F9, пришли мне скрин.", "Good")
-    else
-        notify("🕵️ Шпион ВЫКЛ.", "Close")
-    end
-    return doorsSpyState.on
-end
-
--- 5.71: НОКЛИП 9.0 «ФИНАЛ» — ПОСЛЕДНЯЯ ПОПЫТКА: комбинация лучшего (5.68 давал ~20% проходов):
--- CollisionGroup "None" + мгновенный рывок 85 при упоре + МЕЛКИЙ дрейф ТОЛЬКО в момент упора.
--- CanCollide=false только на время упора. WalkSpeed не трогаем!
--- 5.65fix: состояния ноклипа в одной таблице (лимит регистров Luau 200)
-local doorsNoclipState = { on = false, conn = nil, blast = false, saved = {} }
-local function setDoorsNoclip(on)
-    if on == doorsNoclipState.on then return doorsNoclipState.on end
-    doorsNoclipState.on = on
-    if doorsNoclipState.conn then
-        pcall(function() doorsNoclipState.conn:Disconnect() end)
-        doorsNoclipState.conn = nil
-    end
-    if on then
-        doorsNoclipState.blast = false
-        doorsNoclipState.saved = {}
-        doorsNoclipState.conn = RunService.Heartbeat:Connect(function()
-            local c = LP.Character
-            if not c then return end
-            local hum = c:FindFirstChildOfClass("Humanoid")
-            local hrp = c:FindFirstChild("HumanoidRootPart")
-            if not hum or not hrp then return end
-            -- 5.71: ПОСЛЕДНЯЯ КОМБИНАЦИЯ «ФИНАЛ»: лучшее из 5.68 (~20% проходов) + подтяг:
-            -- 1) группы коллизий "None" (Шпион видел у Twinkhook Handle: Default -> None);
-            -- 2) мгновенный рывок 85 при упоре в стену; 3) МЕЛКИЙ дрейф вперёд ТОЛЬКО в момент упора
-            -- (не постоянный!) — подталкивает тем же способом, что и рывок. CanCollide=false тоже только
-            -- на время упора — пол остаётся твёрдым, провалиться нельзя
-            local dir = hum.MoveDirection
-            local moving = dir.Magnitude > 0.1
-            local blocked = false
-            if moving then
-                local params = RaycastParams.new()
-                params.FilterType = Enum.RaycastFilterType.Exclude
-                params.FilterDescendantsInstances = { c }
-                local okR, res = pcall(function()
-                    return workspace:Raycast(hrp.Position, dir * 3, params)
-                end)
-                blocked = okR and res ~= nil
-            end
-            if blocked then
-                pcall(function()
-                    hrp.AssemblyLinearVelocity = Vector3.new(dir.X * 85, hrp.AssemblyLinearVelocity.Y, dir.Z * 85)
-                end)
-                pcall(function()
-                    hrp.CFrame = hrp.CFrame + dir * (5 * (1 / 60))
-                end)
-                for _, p in ipairs(c:GetDescendants()) do
-                    if p:IsA("BasePart") then
-                        if doorsNoclipState.saved[p] == nil then
-                            local okG, g = pcall(function() return p.CollisionGroup end)
-                            doorsNoclipState.saved[p] = okG and g or "Default"
-                        end
-                        pcall(function() p.CollisionGroup = "None" end)
-                        pcall(function() p.CanCollide = false end)
-                    end
-                end
-                doorsNoclipState.blast = true
-            elseif doorsNoclipState.blast then
-                doorsNoclipState.blast = false
-                pcall(function()
-                    local v = hrp.AssemblyLinearVelocity
-                    hrp.AssemblyLinearVelocity = Vector3.new(0, v.Y, 0)
-                end)
-                for p, g in pairs(doorsNoclipState.saved) do
-                    if p and p.Parent then
-                        pcall(function() p.CollisionGroup = g end)
-                        if p.Name ~= "HumanoidRootPart" then
-                            pcall(function() p.CanCollide = true end)
-                        end
-                    end
-                end
-                doorsNoclipState.saved = {}
-            end
-        end)
-        notify("👻 Ноклип 9.0 «ФИНАЛ» ВКЛ: просто ИДИ В СТЕНУ — рывок + подтяг + группы «None» пронесут. Если не пропустило с первого раза — отойди и зайди снова. Осторожно: Rush, ямы и пустота!", "Good")
-    else
-        if doorsNoclipState.blast then
-            pcall(function()
-                local c = LP.Character
-                if c then
-                    local hrp = c:FindFirstChild("HumanoidRootPart")
-                    if hrp then
-                        local v = hrp.AssemblyLinearVelocity
-                        hrp.AssemblyLinearVelocity = Vector3.new(0, v.Y, 0)
-                    end
-                end
+            if not hrp then return end
+            doorsAutoGrabState.last = tick()
+            local okP, parts = pcall(function()
+                return workspace:GetPartBoundsInRadius(hrp.Position, 12)
             end)
-        end
-        doorsNoclipState.blast = false
-        pcall(function()
-            for p, g in pairs(doorsNoclipState.saved) do
-                if p and p.Parent then
-                    pcall(function() p.CollisionGroup = g end)
+            if not okP or not parts then return end
+            local now = tick()
+            for _, part in ipairs(parts) do
+                local pr = part:FindFirstChildOfClass("ProximityPrompt")
+                if not pr then
+                    -- промпт может висеть в Attachment'е части
+                    for _, ch in ipairs(part:GetChildren()) do
+                        if ch:IsA("Attachment") then
+                            local pa = ch:FindFirstChildOfClass("ProximityPrompt")
+                            if pa and pa.Enabled then pr = pa break end
+                        end
+                    end
+                end
+                if pr and pr.Enabled then
+                    local lt = doorsAutoGrabState.cool[pr]
+                    if not lt or now - lt >= 1 then
+                        doorsAutoGrabState.cool[pr] = now
+                        pcall(function()
+                            if fireproximityprompt then fireproximityprompt(pr) else pr:InputHold() end
+                        end)
+                    end
                 end
             end
         end)
-        doorsNoclipState.saved = {}
-        notify("👻 Ноклип 9.0 ВЫКЛ: стены вернулись.", "Close")
+        notify("🤖 Автосбор ВКЛ: предметы рядом подбираются сами.", "Good")
+    else
+        notify("🤖 Автосбор ВЫКЛ.", "Close")
     end
-    return doorsNoclipState.on
+    return doorsAutoGrabState.on
 end
 
 local function setDoorsFpsBoost(on)
@@ -5181,6 +5058,7 @@ local function destroyDoorsPanel()
         doorsFpsConn = nil
     end
     setDoorsFpsBoost(false)
+    pcall(function() setDoorsAutoGrab(false) end) -- 5.72
     if doorsBoostWin then -- 5.25: закрыть и окно бустера
         pcall(function() doorsBoostWin:Destroy() end)
         doorsBoostWin = nil
@@ -5915,17 +5793,10 @@ Developer: Vibe Code (Mistral AI)]]
         ab.ZIndex = 903
         ab.Parent = card
         local ac = Instance.new("UICorner"); ac.CornerRadius = UDim.new(0, 8); ac.Parent = ab
-        if kind == "noclip" then
+        if kind == "autograb" then
             ab.Text = "ВЫКЛ"
             ab.Activated:Connect(function()
-                local on = setDoorsNoclip(not doorsNoclipState.on)
-                ab.Text = on and "ВКЛ" or "ВЫКЛ"
-            end)
-        end
-        if kind == "spy" then
-            ab.Text = "ВЫКЛ"
-            ab.Activated:Connect(function()
-                local on = setDoorsSpy(not doorsSpyState.on)
+                local on = setDoorsAutoGrab(not doorsAutoGrabState.on)
                 ab.Text = on and "ВКЛ" or "ВЫКЛ"
             end)
         else
@@ -5937,8 +5808,7 @@ Developer: Vibe Code (Mistral AI)]]
 
     -- 5.29: ОДНА строка функции — тумблер-строка и отдельная строка настроек убраны
     addFuncRow(1, "🔥 FPS Бустер", "FPS БУСТЕР: гасит лампы и тени, туман, пост-эффекты, частицы, чистит текстуры и материалы дальних комнат, мгновенно глушит эффекты новых комнат, прячет ники и аксессуары чужих игроков, снимает лимит кадров. «Открыть» — окошко FPS с живым счётчиком и тумблером буста. ⚙ — параметры буста. «i» — это описание.", "boost", openBoosterWindow)
-    addFuncRow(2, "👻 Ноклип", "НОКЛИП 9.0 «ФИНАЛ» — комбинация лучшего: группы коллизий «None» + рывок 85 + мелкий подтяг только у стены. Если не пропустило — отойди и зайди снова. Сервер проверяет позицию лишь ~20 раз/с и НЕ ВИДИТ тонкую стену между проверками. WalkSpeed остаётся 16, телепортов нет. После прохода всё возвращается. Осторожно: за стенами Rush, ямы и пустота!", "noclip", nil)
-    addFuncRow(2, "🕵️ Шпион", "ШПИОН — тумблер. ВКЛ: хаб записывает ВСЕ изменения персонажа (коллизии, группы коллизий, состояние физики, скорость) и печатает их в консоль F9 с тегом [GLUH-ШПИОН]. Включи шпиона, затем включи ноклип в Twinkhook и пройди сквозь стену — по строчкам я увижу его трюк и повторю его в нашем хабе.", "spy", nil)
+    addFuncRow(2, "🤖 Автосбор", "АВТОСБОР (автоинтеракт) — тумблер. ВКЛ: когда рядом предмет, который можно подобрать (ProximityPrompt в радиусе ~12 стади), скрипт сам его активирует. ВЫКЛ — всё вручную.", "autograb", nil)
     local head = Instance.new("TextLabel")
     head.Name = "DoorsHead"
     head.Size = UDim2.new(1, -60, 0, 26)
@@ -6646,7 +6516,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.71 BETA loaded.")
+    print("[HUB UI] ✅ 5.72 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
