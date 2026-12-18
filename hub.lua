@@ -1,5 +1,5 @@
 --=============================================================
---   UNIVERSAL HUB UI (5.72 BETA) • MOON & SPACE THEME
+--   UNIVERSAL HUB UI (5.73 BETA) • MOON & SPACE THEME
 --   Arceus X Neo Safe • Lua 5.1 Compatible • No +=
 --   Fixes: notify scope, touch sizes, UseJumpPower,
 --          resizeState reset, help overlay close, versionStr
@@ -31,7 +31,7 @@ end
 --=== ДАННЫЕ ХАБА ===========================================
 local HUB = {
     Name    = "UNIVERSAL HUB",
-    Version = "5.72 BETA",
+    Version = "5.73 BETA",
     Author  = "@Doors_Guiding_Light",
     Credits = "Vibe Code (Mistral AI) • Qwen AI • Deepseek AI",
     Desc    = "Неоновый универсальный хаб."
@@ -801,7 +801,8 @@ local function buildInfoTab()
     llbl.Size = UDim2.new(1, 0, 0, 0)
     llbl.AutomaticSize = Enum.AutomaticSize.Y
     llbl.BackgroundTransparency = 1
-    llbl.Text = "• 5.72: НОКЛИП И ШПИОН УДАЛЕНЫ ИЗ ХАБА ПОЛНОСТЬЮ (по твоему решению): 11 попыток (5.60–5.71), лучший результат ~20% проходов у 5.68 «ПРИЗРАК», античит DOORS оказался сильнее — эпопея закрыта НАВСЕГДА, мёртвых остатков в коде нет.\n" ..
+    llbl.Text = "• 5.73: 🤖 АВТОСБОР ПОЧИНЕН (v2). Ты был прав: ничего не нажималось. Причина: промпты предметов НЕ лежат прямо в частях рядом — они глубже в иерархии или висят на модели целиком, и старый поиск их не видел. Теперь сканирую ВСЕ промпты в мире (обновление списка раз в 5 с), беру их реальную позицию (часть/метка/модель) и сам нажимаю всё ближе ~12 стади от тебя. Подходишь к предмету с рукой-взаимодействием — оно срабатывает само.\n" ..
+    "• 5.72: НОКЛИП И ШПИОН УДАЛЕНЫ ИЗ ХАБА ПОЛНОСТЬЮ (по твоему решению): 11 попыток (5.60–5.71), лучший результат ~20% проходов у 5.68 «ПРИЗРАК», античит DOORS оказался сильнее — эпопея закрыта НАВСЕГДА, мёртвых остатков в коде нет.\n" ..
     "• 5.72: НОВОЕ — 🤖 АВТОСБОР (автоинтеракт): тумблер в панели DOORS. ВКЛ — когда рядом предмет, который можно подобрать (ProximityPrompt в радиусе ~12 стади), скрипт сам его активирует (в т.ч. промпты в Attachment'ах); ВЫКЛ — всё вручную. Двери/предметы подбираются сами, тебе нужно только ходить по комнатам.\n" ..
     "• 5.71: НОКЛИП 9.0 «ФИНАЛ» — ПОСЛЕДНЯЯ ПОПЫТКА: собрал всё, что реально работало, в один режим: группы коллизий «None» (давало ~20% проходов) + мгновенный рывок 85 (иногда проходил) + МЕЛКИЙ подтягивающий дрейф ТОЛЬКО в момент упора в стену (не постоянный — провалиться нельзя). Просто иди в стену; если не пропустило с первого раза — отойди и зайди снова. Если и это не выйдет — ноклип уходит из хаба по твоему правилу.\n" ..
     "• 5.70: НОКЛИП 8.1 — фикс проваливания: 1) коллизии частей больше НЕ отключаем — пол твёрдый, сквозь стены проводит группа коллизий «None»; 2) дрейф по ПОЛНОМУ вектору камеры — куда смотришь, туда и несёт, вверх/вниз регулируй наклоном камеры; 3) гравитация гасится каждый кадр — не падаешь. Осторожно: Rush и пустота!\n" ..
@@ -4856,11 +4857,12 @@ local function doorsBoostMuteNew(obj)
 end
 
 
--- 5.72: АВТОСБОР (автоинтеракт) — когда рядом предмет, который можно подобрать
--- (ProximityPrompt в радиусе ~12 стади), скрипт сам его активирует. Ноклип и Шпион
--- удалены из хаба полностью (5.72, по решению пользователя).
--- 5.72fix: состояние автосбора в одной таблице (лимит регистров Luau 200)
-local doorsAutoGrabState = { on = false, conn = nil, last = 0, cool = {} }
+-- 5.73: АВТОСБОР (автоинтеракт) v2 — ПОЧЕМУ v1 НЕ РАБОТАЛА: промпты предметов НЕ лежат
+-- прямо в частях рядом с игроком (они глубже в иерархии или висят на модели целиком).
+-- Теперь сканируем ВСЕ ProximityPrompt в мире (раз в 5 с), берём их реальную позицию
+-- (часть / Attachment / модель) и сами активируем промпты ближе ~12 стади от игрока.
+-- 5.73fix: состояние автосбора в одной таблице (лимит регистров Luau 200)
+local doorsAutoGrabState = { on = false, conn = nil, last = 0, cool = {}, list = {}, scan = 0 }
 local function setDoorsAutoGrab(on)
     if on == doorsAutoGrabState.on then return doorsAutoGrabState.on end
     doorsAutoGrabState.on = on
@@ -4871,36 +4873,54 @@ local function setDoorsAutoGrab(on)
     if on then
         doorsAutoGrabState.last = 0
         doorsAutoGrabState.cool = {}
+        doorsAutoGrabState.list = {}
+        doorsAutoGrabState.scan = 0
         doorsAutoGrabState.conn = RunService.Heartbeat:Connect(function()
-            if tick() - doorsAutoGrabState.last < 0.25 then return end
             local c = LP.Character
             if not c then return end
             local hrp = c:FindFirstChild("HumanoidRootPart")
             if not hrp then return end
-            doorsAutoGrabState.last = tick()
-            local okP, parts = pcall(function()
-                return workspace:GetPartBoundsInRadius(hrp.Position, 12)
-            end)
-            if not okP or not parts then return end
             local now = tick()
-            for _, part in ipairs(parts) do
-                local pr = part:FindFirstChildOfClass("ProximityPrompt")
-                if not pr then
-                    -- промпт может висеть в Attachment'е части
-                    for _, ch in ipairs(part:GetChildren()) do
-                        if ch:IsA("Attachment") then
-                            local pa = ch:FindFirstChildOfClass("ProximityPrompt")
-                            if pa and pa.Enabled then pr = pa break end
+            -- пересканируем все промпты мира раз в 5 секунд
+            if now - doorsAutoGrabState.scan >= 5 then
+                doorsAutoGrabState.scan = now
+                doorsAutoGrabState.list = {}
+                pcall(function()
+                    for _, d in ipairs(workspace:GetDescendants()) do
+                        if d:IsA("ProximityPrompt") then
+                            table.insert(doorsAutoGrabState.list, d)
                         end
                     end
-                end
-                if pr and pr.Enabled then
-                    local lt = doorsAutoGrabState.cool[pr]
-                    if not lt or now - lt >= 1 then
-                        doorsAutoGrabState.cool[pr] = now
-                        pcall(function()
-                            if fireproximityprompt then fireproximityprompt(pr) else pr:InputHold() end
-                        end)
+                end)
+                print("[GLUH-АВТОСБОР] промптов в мире: " .. #doorsAutoGrabState.list)
+            end
+            -- троттлинг проверок ~4 раза/с
+            if now - doorsAutoGrabState.last < 0.25 then return end
+            doorsAutoGrabState.last = now
+            local pos = hrp.Position
+            for _, pr in ipairs(doorsAutoGrabState.list) do
+                if pr.Parent and pr.Enabled then
+                    -- реальная позиция промпта
+                    local ppos = nil
+                    pcall(function()
+                        local pp = pr.Parent
+                        if pp:IsA("BasePart") then
+                            ppos = pp.Position
+                        elseif pp:IsA("Attachment") then
+                            ppos = pp.WorldPosition
+                        elseif pp:IsA("Model") then
+                            ppos = pp:GetPivot().Position
+                        end
+                    end)
+                    if ppos and (ppos - pos).Magnitude <= 12 then
+                        local lt = doorsAutoGrabState.cool[pr]
+                        if not lt or now - lt >= 1 then
+                            doorsAutoGrabState.cool[pr] = now
+                            print("[GLUH-АВТОСБОР] активирую: " .. pr.Name .. " (" .. pr.Parent.Name .. "), дистанция " .. math.floor((ppos - pos).Magnitude * 10) / 10)
+                            pcall(function()
+                                if fireproximityprompt then fireproximityprompt(pr) else pr:InputHold() end
+                            end)
+                        end
                     end
                 end
             end
@@ -6516,7 +6536,7 @@ end)
 -- 5.22: ДИАГНОСТИКА ЗАПУСКА — точная ошибка показывается и копируется в буфер обмена
 local bootOk, bootErr = pcall(boot)
 if bootOk then
-    print("[HUB UI] ✅ 5.72 BETA loaded.")
+    print("[HUB UI] ✅ 5.73 BETA loaded.")
 else
     print("[HUB UI] ❌ ОШИБКА ЗАПУСКА: " .. tostring(bootErr))
     pcall(function()
