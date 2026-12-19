@@ -1,4 +1,4 @@
--- UNIVERSAL KILLAURA v1.2 BETA • MOON & SPACE THEME
+-- UNIVERSAL KILLAURA v1.3 BETA • MOON & SPACE THEME
 --   Developer: Vibe Code (Mistral AI)
 --   Универсальная киллаура: сама атакует ближайшего игрока в радиусе.
 --   Тумблер ВКЛ/ВЫКЛ. Атака: активирует твой инструмент (меч и т.п.), а если
@@ -6,9 +6,10 @@
 --   1.1: ПРИЦЕЛ — перед каждым ударом персонаж и камера поворачиваются на цель.
 --   1.2: ХИТБОКСЫ — большие невидимые хитбоксы на целях и на своём инструменте
 --   (урон проходит на расстоянии в играх с проверкой касания частей).
+--   1.3: размер хитбокса = радиус киллауры (RANGE).
 --   Команда check: не пишет в игру ничего лишнего, только честная атака.
 
-local Version = "1.2 BETA"
+local Version = "1.3 BETA"
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -102,7 +103,7 @@ end
 -- засчитывает попадание по касанию частей (Touched / луч по хитбоксам). Вешаем
 -- БОЛЬШИЕ невидимые части: на цель (к HumanoidRootPart) и на свой инструмент
 -- (к Handle). Части без коллизий и без массы — физику не ломают. При ВЫКЛ удаляются.
-local HITBOX_SIZE = 16
+local HITBOX_SIZE = RANGE -- 1.3: размер хитбокса = радиус киллауры (25 стади)
 local HB_NAME = "GLUH_Hitbox"
 
 local function makeHitbox(parentPart)
