@@ -1,11 +1,12 @@
--- UNIVERSAL KILLAURA v1.0 BETA • MOON & SPACE THEME
+-- UNIVERSAL KILLAURA v1.1 BETA • MOON & SPACE THEME
 --   Developer: Vibe Code (Mistral AI)
 --   Универсальная киллаура: сама атакует ближайшего игрока в радиусе.
 --   Тумблер ВКЛ/ВЫКЛ. Атака: активирует твой инструмент (меч и т.п.), а если
 --   инструмента нет — имитирует клик (для игр с атакой по кнопке).
+--   1.1: ПРИЦЕЛ — перед каждым ударом персонаж и камера поворачиваются на цель.
 --   Команда check: не пишет в игру ничего лишнего, только честная атака.
 
-local Version = "1.0 BETA"
+local Version = "1.1 BETA"
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -62,10 +63,28 @@ local function getNearestTarget()
     return best
 end
 
+-- 1.1: ПРИЦЕЛ — фикс «бьёт, но урон не проходит»: многие игры проверяют направление
+-- удара (куда смотрит персонаж) и луч из камеры. Поворачиваем на цель перед ударом.
+local function aimAt(tpos, hrp)
+    pcall(function()
+        hrp.CFrame = CFrame.lookAt(hrp.Position, Vector3.new(tpos.X, hrp.Position.Y, tpos.Z))
+    end)
+    pcall(function()
+        local cam = workspace.CurrentCamera
+        if cam then
+            cam.CFrame = CFrame.lookAt(cam.CFrame.Position, tpos)
+        end
+    end)
+end
+
 -- одна атака по цели
-local function attack()
+local function attack(t)
     local c = LP.Character
     if not c then return end
+    local hrp = c:FindFirstChild("HumanoidRootPart")
+    if hrp and t and t:FindFirstChild("HumanoidRootPart") then
+        aimAt(t.HumanoidRootPart.Position, hrp)
+    end
     local tool = c:FindFirstChildOfClass("Tool")
     if tool then
         pcall(function() tool:Activate() end)
@@ -92,7 +111,7 @@ local function setKA(on)
             kaState.last = now
             local t = getNearestTarget()
             if t then
-                attack()
+                attack(t)
             end
         end)
         notify("Киллаура ВКЛ: радиус " .. RANGE .. " стади, бьёт сама.", "Good")
