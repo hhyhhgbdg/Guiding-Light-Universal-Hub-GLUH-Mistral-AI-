@@ -1,12 +1,14 @@
--- UNIVERSAL KILLAURA v1.1 BETA • MOON & SPACE THEME
+-- UNIVERSAL KILLAURA v1.2 BETA • MOON & SPACE THEME
 --   Developer: Vibe Code (Mistral AI)
 --   Универсальная киллаура: сама атакует ближайшего игрока в радиусе.
 --   Тумблер ВКЛ/ВЫКЛ. Атака: активирует твой инструмент (меч и т.п.), а если
 --   инструмента нет — имитирует клик (для игр с атакой по кнопке).
 --   1.1: ПРИЦЕЛ — перед каждым ударом персонаж и камера поворачиваются на цель.
+--   1.2: ХИТБОКСЫ — большие невидимые хитбоксы на целях и на своём инструменте
+--   (урон проходит на расстоянии в играх с проверкой касания частей).
 --   Команда check: не пишет в игру ничего лишнего, только честная атака.
 
-local Version = "1.1 BETA"
+local Version = "1.2 BETA"
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -96,6 +98,57 @@ local function attack(t)
     end
 end
 
+-- 1.2: ХИТБОКСЫ — идея пользователя: урон не проходит на расстоянии, потому что игра
+-- засчитывает попадание по касанию частей (Touched / луч по хитбоксам). Вешаем
+-- БОЛЬШИЕ невидимые части: на цель (к HumanoidRootPart) и на свой инструмент
+-- (к Handle). Части без коллизий и без массы — физику не ломают. При ВЫКЛ удаляются.
+local HITBOX_SIZE = 16
+local HB_NAME = "GLUH_Hitbox"
+
+local function makeHitbox(parentPart)
+    if not parentPart or parentPart:FindFirstChild(HB_NAME) then return end
+    pcall(function()
+        local hb = Instance.new("Part")
+        hb.Name = HB_NAME
+        hb.Size = Vector3.new(HITBOX_SIZE, HITBOX_SIZE, HITBOX_SIZE)
+        hb.Transparency = 1
+        hb.CanCollide = false
+        hb.CanQuery = true
+        hb.CanTouch = true
+        hb.Massless = true
+        hb.Anchored = false
+        hb.CFrame = parentPart.CFrame
+        local w = Instance.new("WeldConstraint")
+        w.Part0 = parentPart
+        w.Part1 = hb
+        w.Parent = hb
+        hb.Parent = parentPart
+    end)
+end
+
+local function clearHitboxes()
+    pcall(function()
+        for _, pl in ipairs(Players:GetPlayers()) do
+            local c = pl.Character
+            if c then
+                local h = c:FindFirstChild(HB_NAME)
+                if h then h:Destroy() end
+                local hrp = c:FindFirstChild("HumanoidRootPart")
+                if hrp then
+                    local h2 = hrp:FindFirstChild(HB_NAME)
+                    if h2 then h2:Destroy() end
+                end
+            end
+        end
+        local mc = LP.Character
+        if mc then
+            for _, d in ipairs(mc:GetDescendants()) do
+                if d.Name == HB_NAME then d:Destroy() end
+            end
+        end
+    end)
+end
+
 local function setKA(on)
     if on == kaState.on then return kaState.on end
     kaState.on = on
@@ -109,6 +162,27 @@ local function setKA(on)
             local now = tick()
             if now - kaState.last < HIT_EVERY then return end
             kaState.last = now
+            -- 1.2: поддерживаем хитбоксы на всех играх в радиусе + на своём инструменте
+            pcall(function()
+                local mc = LP.Character
+                local mhrp = mc and mc:FindFirstChild("HumanoidRootPart")
+                if mhrp then
+                    for _, pl in ipairs(Players:GetPlayers()) do
+                        if pl ~= LP then
+                            local pc = pl.Character
+                            local phrp = pc and pc:FindFirstChild("HumanoidRootPart")
+                            if phrp and (phrp.Position - mhrp.Position).Magnitude <= RANGE then
+                                makeHitbox(phrp)
+                            end
+                        end
+                    end
+                    local mtool = mc:FindFirstChildOfClass("Tool")
+                    if mtool then
+                        local mhand = mtool:FindFirstChild("Handle")
+                        if mhand then makeHitbox(mhand) end
+                    end
+                end
+            end)
             local t = getNearestTarget()
             if t then
                 attack(t)
@@ -116,6 +190,7 @@ local function setKA(on)
         end)
         notify("Киллаура ВКЛ: радиус " .. RANGE .. " стади, бьёт сама.", "Good")
     else
+        clearHitboxes()
         notify("Киллаура ВЫКЛ.", "Close")
     end
     return kaState.on
